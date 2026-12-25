@@ -409,17 +409,19 @@ fun PanditPortalScreen(
                                     .border(2.dp, GoldenAccent, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (!app?.profileImageUrl.isNullOrBlank()) {
+                                val profileImageUrl = app?.profileImageUrl
+                                val panditFullName = app?.fullName.orEmpty()
+                                if (!profileImageUrl.isNullOrBlank()) {
                                     CatalogImage(
-                                        imageUrl = app!!.profileImageUrl,
+                                        imageUrl = profileImageUrl,
                                         fallbackRes = R.drawable.img_pandit_portrait,
-                                        contentDescription = app.fullName,
+                                        contentDescription = panditFullName,
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize().clip(CircleShape)
                                     )
                                 } else {
                                     Text(
-                                        text = (app?.fullName ?: uiState.userProfile.fullName).take(1).uppercase().ifBlank { "P" },
+                                        text = panditFullName.ifBlank { uiState.userProfile.fullName }.take(1).uppercase().ifBlank { "P" },
                                         style = MaterialTheme.typography.titleLarge,
                                         color = PureWhite,
                                         fontWeight = FontWeight.Bold
@@ -427,8 +429,9 @@ fun PanditPortalScreen(
                                 }
                             }
                             Column(modifier = Modifier.weight(1f)) {
+                                val headerName = app?.fullName.orEmpty()
                                 Text(
-                                    text = if (!app?.fullName.isNullOrBlank()) "Pt. ${app!!.fullName}" else uiState.userProfile.fullName,
+                                    text = if (headerName.isNotBlank()) "Pt. $headerName" else uiState.userProfile.fullName,
                                     style = MaterialTheme.typography.titleMedium,
                                     color = DeepMaroon,
                                     fontWeight = FontWeight.Bold

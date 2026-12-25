@@ -234,25 +234,44 @@ class AppViewModel @JvmOverloads constructor(
         onData: (T) -> Unit
     ) {
         catalogListenerJobs += viewModelScope.launch {
+            var backoffMs = 5_000L
             while (isActive) {
+                var shouldRetry = true
                 try {
                     flowProvider().collect { value ->
                         hasReceivedAnyLiveCatalog = true
+                        backoffMs = 5_000L
                         onData(value)
                     }
                 } catch (e: CancellationException) {
-                    if (e.cause is FirebaseFirestoreException) {
-                        // Retry after short delay (e.g., if Firestore rules were just published or network reconnected)
+                    val cause = e.cause
+                    if (cause is FirebaseFirestoreException) {
+                        shouldRetry = isTransientFirestoreError(cause)
                     } else {
                         throw e
                     }
+                } catch (e: FirebaseFirestoreException) {
+                    shouldRetry = isTransientFirestoreError(e)
                 } catch (_: Exception) {
-                    // Transient Firestore error; retry automatically
+                    shouldRetry = true
                 }
-                delay(5000)
+                if (!shouldRetry) break
+                delay(backoffMs)
+                backoffMs = (backoffMs * 2).coerceAtMost(60_000L)
             }
         }
     }
+
+    private fun isTransientFirestoreError(error: FirebaseFirestoreException): Boolean =
+        when (error.code) {
+            FirebaseFirestoreException.Code.UNAVAILABLE,
+            FirebaseFirestoreException.Code.DEADLINE_EXCEEDED,
+            FirebaseFirestoreException.Code.ABORTED,
+            FirebaseFirestoreException.Code.INTERNAL,
+            FirebaseFirestoreException.Code.RESOURCE_EXHAUSTED,
+            FirebaseFirestoreException.Code.UNKNOWN -> true
+            else -> false
+        }
 
     private fun startPublicCatalogListeners() {
         stopCatalogListeners()
@@ -495,19 +514,33 @@ class AppViewModel @JvmOverloads constructor(
         onData: (T) -> Unit
     ) {
         val job = viewModelScope.launch {
-            try {
-                flowProvider().collect { value ->
-                    onData(value)
+            var backoffMs = 3_000L
+            while (isActive) {
+                var shouldRetry = false
+                try {
+                    flowProvider().collect { value ->
+                        backoffMs = 3_000L
+                        onData(value)
+                    }
+                    break
+                } catch (e: CancellationException) {
+                    val cause = e.cause
+                    if (cause is FirebaseFirestoreException) {
+                        _uiState.update { it.copy(syncError = friendlyFirestoreError(cause)) }
+                        shouldRetry = isTransientFirestoreError(cause)
+                    } else {
+                        throw e
+                    }
+                } catch (e: FirebaseFirestoreException) {
+                    _uiState.update { it.copy(syncError = friendlyFirestoreError(e)) }
+                    shouldRetry = isTransientFirestoreError(e)
+                } catch (e: Exception) {
+                    _uiState.update { it.copy(syncError = friendlyFirestoreError(e)) }
+                    shouldRetry = false
                 }
-            } catch (e: CancellationException) {
-                val cause = e.cause
-                if (cause is FirebaseFirestoreException) {
-                    _uiState.update { it.copy(syncError = friendlyFirestoreError(cause)) }
-                } else {
-                    throw e
-                }
-            } catch (e: Exception) {
-                _uiState.update { it.copy(syncError = friendlyFirestoreError(e)) }
+                if (!shouldRetry) break
+                delay(backoffMs)
+                backoffMs = (backoffMs * 2).coerceAtMost(60_000L)
             }
         }
         listenerJobs += job

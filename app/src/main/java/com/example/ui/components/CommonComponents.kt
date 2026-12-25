@@ -85,9 +85,10 @@ fun CatalogImage(
                     }.getOrNull()
                 }
             }
-            if (decodedBitmap != null) {
+            val bitmap = decodedBitmap
+            if (bitmap != null) {
                 Image(
-                    bitmap = decodedBitmap!!,
+                    bitmap = bitmap,
                     contentDescription = contentDescription,
                     contentScale = contentScale,
                     modifier = modifier
