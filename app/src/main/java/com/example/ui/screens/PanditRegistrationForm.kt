@@ -584,7 +584,7 @@ fun PanditRegistrationFormCard(
                 )
                 OutlinedTextField(
                     value = startingPriceText,
-                    onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) startingPriceText = it },
+                    onValueChange = { if (it.length <= 9 && it.all(Char::isDigit)) startingPriceText = it },
                     label = { Text("Starting Dakshina (₹)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,

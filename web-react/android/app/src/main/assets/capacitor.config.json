@@ -1,0 +1,12 @@
+{
+	"appId": "com.thespiritualshop.web",
+	"appName": "The Spiritual Shop",
+	"webDir": "dist",
+	"server": {
+		"androidScheme": "https"
+	},
+	"android": {
+		"backgroundColor": "#FFFDF7",
+		"allowMixedContent": false
+	}
+}

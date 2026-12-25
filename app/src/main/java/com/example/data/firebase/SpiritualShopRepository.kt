@@ -273,31 +273,40 @@ class SpiritualShopRepository(
             }
             val list = snapshot?.documents?.mapNotNull { doc ->
                 val data = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return@mapNotNull null
-                val active = (data["active"] as? Boolean) ?: true
-                if (!active) return@mapNotNull null
+                val rawActive = (data["active"] as? Boolean) ?: true
                 val verStatus = (data["verificationStatus"] as? String).orEmpty().uppercase()
-                if (verStatus.isNotBlank() && verStatus != "APPROVED") return@mapNotNull null
+                val approved = verStatus.isBlank() || verStatus == "APPROVED"
+                val effectiveActive = rawActive && approved
                 val mockMatch = MockServices.panditProfiles.find { it.id == doc.id }
+                val rawBio = (data["biography"] as? String).orEmpty()
+                    .ifBlank { (data["bio"] as? String).orEmpty() }
+                    .ifBlank { mockMatch?.biography ?: "" }
                 PanditProfile(
                     id = doc.id,
                     name = (data["name"] as? String).orEmpty().ifBlank { mockMatch?.name ?: "Pandit Ji" },
                     experienceYears = parseIntField(data["experienceYears"], mockMatch?.experienceYears ?: 10).coerceAtLeast(1),
                     city = (data["city"] as? String).orEmpty().ifBlank { "Varanasi" },
                     state = (data["state"] as? String).orEmpty().ifBlank { "Uttar Pradesh" },
-                    languages = (data["languages"] as? List<*>)?.mapNotNull { it as? String } ?: mockMatch?.languages ?: listOf("Hindi", "Sanskrit"),
-                    specializations = (data["specializations"] as? List<*>)?.mapNotNull { it as? String } ?: mockMatch?.specializations ?: listOf("Griha Pravesh"),
+                    languages = (data["languages"] as? List<*>)?.mapNotNull { it as? String }?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }
+                        ?: mockMatch?.languages ?: listOf("Hindi", "Sanskrit"),
+                    specializations = (data["specializations"] as? List<*>)?.mapNotNull { it as? String }?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }
+                        ?: mockMatch?.specializations ?: listOf("Griha Pravesh"),
                     rating = parseFloatField(data["rating"], mockMatch?.rating ?: 4.9f).coerceIn(1f, 5f),
                     reviewCount = parseIntField(data["reviewCount"], mockMatch?.reviewCount ?: 25).coerceAtLeast(0),
                     startingPrice = parseIntField(data["startingPrice"], mockMatch?.startingPrice ?: 2100).coerceAtLeast(0),
                     availabilityText = (data["availabilityText"] as? String).orEmpty().ifBlank { "Available Pan India" },
-                    biography = (data["biography"] as? String).orEmpty().ifBlank { mockMatch?.biography ?: "" },
-                    qualifications = (data["qualifications"] as? List<*>)?.mapNotNull { it as? String } ?: mockMatch?.qualifications ?: listOf("Vedic Acharya"),
-                    serviceLocations = (data["serviceLocations"] as? List<*>)?.mapNotNull { it as? String } ?: mockMatch?.serviceLocations ?: listOf("Pan India"),
-                    availableDates = (data["availableDates"] as? List<*>)?.mapNotNull { it as? String } ?: mockMatch?.availableDates ?: listOf("Tomorrow", "This Weekend", "Next Week"),
+                    biography = rawBio,
+                    qualifications = (data["qualifications"] as? List<*>)?.mapNotNull { it as? String }?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }
+                        ?: mockMatch?.qualifications ?: listOf("Vedic Acharya"),
+                    serviceLocations = (data["serviceLocations"] as? List<*>)?.mapNotNull { it as? String }?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }
+                        ?: mockMatch?.serviceLocations ?: listOf("Pan India"),
+                    availableDates = (data["availableDates"] as? List<*>)?.mapNotNull { it as? String }?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }
+                        ?: mockMatch?.availableDates ?: listOf("Tomorrow", "This Weekend", "Next Week"),
                     imageRes = mockMatch?.imageRes ?: R.drawable.img_pandit_portrait,
                     imageUrl = parseSingleImageUrl(data),
-                    active = active,
-                    availabilityStatus = (data["availabilityStatus"] as? String).orEmpty().ifBlank { "ACTIVE" },
+                    active = effectiveActive,
+                    availabilityStatus = (data["availabilityStatus"] as? String).orEmpty()
+                        .ifBlank { if (effectiveActive) "ACTIVE" else "INACTIVE" },
                     unavailableMessage = (data["unavailableMessage"] as? String).orEmpty(),
                     panditUserId = (data["panditUserId"] as? String).orEmpty(),
                     isLiveOnline = (data["isLiveOnline"] as? Boolean) ?: true,
@@ -336,7 +345,6 @@ class SpiritualShopRepository(
             val list = snapshot?.documents?.mapNotNull { doc ->
                 val data = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return@mapNotNull null
                 val active = (data["active"] as? Boolean) ?: true
-                if (!active) return@mapNotNull null
                 val mockMatch = MockServices.pujaKathaServices.find { it.id == doc.id }
                 PujaKathaService(
                     id = doc.id,
@@ -374,7 +382,6 @@ class SpiritualShopRepository(
             val list = snapshot?.documents?.mapNotNull { doc ->
                 val data = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return@mapNotNull null
                 val active = (data["active"] as? Boolean) ?: true
-                if (!active) return@mapNotNull null
                 val mockMatch = MockServices.consultancyServices.find { it.id == doc.id }
                 val modes = (data["modes"] as? List<*>)?.mapNotNull { raw ->
                     ConsultationMode.entries.firstOrNull { it.name == (raw as? String) }
@@ -2302,7 +2309,7 @@ class SpiritualShopRepository(
                 "availabilityTimeFrame" to timeSummary,
                 "bio" to app.bio.trim().take(25000),
                 "profileImageUrl" to cleanPhoto,
-                "startingPrice" to app.startingPrice.coerceIn(0, 500000).let { if (it <= 0) 2100 else it },
+                "startingPrice" to app.startingPrice.coerceAtLeast(0).let { if (it <= 0) 2100 else it },
                 "bankAccountHolderName" to app.bankAccountHolderName.trim().take(120),
                 "bankName" to app.bankName.trim().take(120),
                 "bankAccountNumber" to app.bankAccountNumber.trim().take(32),
@@ -2320,9 +2327,9 @@ class SpiritualShopRepository(
                 "acceptChats" to app.acceptChats,
                 "acceptCalls" to app.acceptCalls,
                 "acceptVideoCalls" to app.acceptVideoCalls,
-                "chatRate" to app.chatRate.coerceIn(0, 5000),
-                "callRate" to app.callRate.coerceIn(0, 5000),
-                "videoCallRate" to app.videoCallRate.coerceIn(0, 5000),
+                "chatRate" to app.chatRate.coerceAtLeast(0),
+                "callRate" to app.callRate.coerceAtLeast(0),
+                "videoCallRate" to app.videoCallRate.coerceAtLeast(0),
                 "chatDiscountPercent" to app.chatDiscountPercent.coerceIn(0, 80),
                 "callDiscountPercent" to app.callDiscountPercent.coerceIn(0, 80),
                 "sourcePlatform" to "ANDROID_MOBILE",
@@ -2364,7 +2371,7 @@ class SpiritualShopRepository(
                 "imageUrl" to cleanPhoto,
                 "serviceLocations" to listOf(resolvedCity, resolvedState, "Online Video Puja").filter { it.isNotBlank() }.distinct(),
                 "availableDates" to listOf("Tomorrow", "This Weekend", "Next Week"),
-                "startingPrice" to app.startingPrice.coerceIn(0, 500000).let { if (it <= 0) 2100 else it },
+                "startingPrice" to app.startingPrice.coerceAtLeast(0).let { if (it <= 0) 2100 else it },
                 "rating" to 4.9,
                 "reviewCount" to 0,
                 "active" to false,
@@ -2374,9 +2381,9 @@ class SpiritualShopRepository(
                 "acceptChats" to app.acceptChats,
                 "acceptCalls" to app.acceptCalls,
                 "acceptVideoCalls" to app.acceptVideoCalls,
-                "chatRate" to app.chatRate.coerceIn(0, 5000),
-                "callRate" to app.callRate.coerceIn(0, 5000),
-                "videoCallRate" to app.videoCallRate.coerceIn(0, 5000),
+                "chatRate" to app.chatRate.coerceAtLeast(0),
+                "callRate" to app.callRate.coerceAtLeast(0),
+                "videoCallRate" to app.videoCallRate.coerceAtLeast(0),
                 "chatDiscountPercent" to app.chatDiscountPercent.coerceIn(0, 80),
                 "callDiscountPercent" to app.callDiscountPercent.coerceIn(0, 80),
                 "sourcePlatform" to "ANDROID_MOBILE",

@@ -196,6 +196,16 @@ export function StoreProvider({ children }) {
 
     unsubs.push(
       onSnapshot(
+        doc(db, "appConfig", "featureToggles"),
+        (snap) => {
+          if (snap.exists()) setFeatureToggles((prev) => ({ ...prev, ...snap.data() }));
+        },
+        safeErr
+      )
+    );
+
+    unsubs.push(
+      onSnapshot(
         collection(db, "coupons"),
         (snap) => {
           setCoupons(snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((c) => c.active !== false));
@@ -351,8 +361,16 @@ export function StoreProvider({ children }) {
     }
     categories = categories.filter((c) => c.active !== false).sort((a, b) => (a.sortOrder || 99) - (b.sortOrder || 99));
 
-    const pandits = mergeCatalog(rawLive.pandits, DEFAULTS.pandits, seeded).filter(
-      (p) => p.active !== false && (!p.verificationStatus || p.verificationStatus === "APPROVED")
+    const normLivePandits = (rawLive.pandits || []).map((p) => ({
+      ...p,
+      biography: p.biography || p.bio || "",
+      bio: p.bio || p.biography || "",
+    }));
+    const pandits = mergeCatalog(normLivePandits, DEFAULTS.pandits, seeded).filter(
+      (p) =>
+        p.active !== false &&
+        p.availabilityStatus !== "INACTIVE" &&
+        (!p.verificationStatus || String(p.verificationStatus).toUpperCase() === "APPROVED")
     );
     const pujaServices = mergeCatalog(rawLive.pujaServices, DEFAULTS.pujaServices, seeded).filter((s) => s.active !== false);
     const consultancyServices = mergeCatalog(rawLive.consultancyServices, DEFAULTS.consultancyServices, seeded).filter(

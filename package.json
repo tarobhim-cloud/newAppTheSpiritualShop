@@ -1,0 +1,18 @@
+{
+  "name": "the-spiritual-shop-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "The Spiritual Shop — Responsive React Web App & Firebase Backend Deployment Entry",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "build": "npm --prefix web-react install --include=dev --no-audit --no-fund && npm --prefix web-react run build",
+    "start": "node web-react/server.js",
+    "dev": "npm --prefix web-react run dev",
+    "preview": "npm --prefix web-react run preview",
+    "cap:sync": "npm --prefix web-react run cap:sync",
+    "build:aab": "npm --prefix web-react run build:aab",
+    "build:aab:debug": "npm --prefix web-react run build:aab:debug"
+  }
+}

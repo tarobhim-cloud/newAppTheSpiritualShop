@@ -50,7 +50,11 @@ fun PanditListingScreen(
     var selectedPuja by remember { mutableStateOf(initialPujaFilter?.takeIf { it != "all" }) }
     var selectedLanguage by remember { mutableStateOf<String?>(null) }
     var minExperience by remember { mutableIntStateOf(0) }
-    var maxPrice by remember { mutableFloatStateOf(4000f) }
+    val catalogMaxPrice = remember(uiState.pandits) {
+        val highest = uiState.pandits.maxOfOrNull { it.startingPrice } ?: 5000
+        maxOf(10000f, ((highest + 999) / 1000) * 1000f)
+    }
+    var maxPrice by remember { mutableStateOf<Float?>(null) }
     var minRating by remember { mutableFloatStateOf(0f) }
     var showFilters by remember { mutableStateOf(false) }
 
@@ -72,7 +76,7 @@ fun PanditListingScreen(
                 (selectedPuja == null || p.specializations.any { it.equals(selectedPuja, true) }) &&
                 (selectedLanguage == null || p.languages.any { it.equals(selectedLanguage, true) }) &&
                 p.experienceYears >= minExperience &&
-                p.startingPrice <= maxPrice.toInt() &&
+                (maxPrice == null || p.startingPrice <= maxPrice!!.toInt()) &&
                 p.rating >= minRating
         }
     }
@@ -133,7 +137,7 @@ fun PanditListingScreen(
                     ctaText = "Reset Filters",
                     onCtaClick = {
                         selectedCity = null; selectedState = null; selectedPuja = null
-                        selectedLanguage = null; minExperience = 0; maxPrice = 4000f; minRating = 0f
+                        selectedLanguage = null; minExperience = 0; maxPrice = null; minRating = 0f
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -245,11 +249,27 @@ fun PanditListingScreen(
                     }
                 }
 
-                Text("Max Starting Fee: ${formatInr(maxPrice.toInt())}", style = MaterialTheme.typography.titleSmall, color = DarkText)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Max Starting Fee: ${if (maxPrice == null) "No Limit" else formatInr(maxPrice!!.toInt())}",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = DarkText
+                    )
+                    FilterChip(
+                        selected = maxPrice == null,
+                        onClick = { maxPrice = null },
+                        label = { Text("No Limit") },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = DeepMaroon, selectedLabelColor = PureWhite)
+                    )
+                }
                 Slider(
-                    value = maxPrice,
-                    onValueChange = { maxPrice = it },
-                    valueRange = 2000f..4000f,
+                    value = (maxPrice ?: catalogMaxPrice).coerceIn(0f, catalogMaxPrice),
+                    onValueChange = { value -> maxPrice = if (value >= catalogMaxPrice) null else value },
+                    valueRange = 0f..catalogMaxPrice,
                     colors = SliderDefaults.colors(thumbColor = DeepMaroon, activeTrackColor = PremiumSaffron)
                 )
 
@@ -269,7 +289,7 @@ fun PanditListingScreen(
                     OutlinedButton(
                         onClick = {
                             selectedCity = null; selectedState = null; selectedPuja = null
-                            selectedLanguage = null; minExperience = 0; maxPrice = 4000f; minRating = 0f
+                            selectedLanguage = null; minExperience = 0; maxPrice = null; minRating = 0f
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)

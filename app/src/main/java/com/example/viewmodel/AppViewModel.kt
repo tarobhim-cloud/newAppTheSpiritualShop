@@ -200,8 +200,11 @@ class AppViewModel(
             }
             .sortedBy { it.sortOrder }
         val resolvedPandits = mergeCatalogItems(rawLivePandits, MockServices.panditProfiles, seeded) { it.id }
+            .filter { it.active && it.availabilityStatus != "INACTIVE" }
         val resolvedPujas = mergeCatalogItems(rawLivePujas, MockServices.pujaKathaServices, seeded) { it.id }
+            .filter { it.active && it.availabilityStatus != "INACTIVE" }
         val resolvedConsultancies = mergeCatalogItems(rawLiveConsultancies, MockServices.consultancyServices, seeded) { it.id }
+            .filter { it.active && it.availabilityStatus != "INACTIVE" }
         val resolvedMantras = mergeCatalogItems(rawLiveMantras, MockServices.defaultMantras, seeded) { it.id }
             .filter { it.active }
             .sortedWith(compareBy<SpiritualMantra> { !it.featured }.thenBy { it.sortOrder }.thenBy { it.title })
