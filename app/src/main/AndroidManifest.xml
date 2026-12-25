@@ -29,18 +29,12 @@
 
         <activity
             android:name=".PanditJiAppActivity"
-            android:exported="true"
+            android:exported="false"
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher_round"
             android:label="@string/pandit_app_name"
             android:taskAffinity="com.aistudio.spiritualshop.panditji"
-            android:theme="@style/Theme.MyApplication">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:theme="@style/Theme.MyApplication" />
     </application>
 
 </manifest>

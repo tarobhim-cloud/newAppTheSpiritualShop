@@ -34,7 +34,7 @@ data class SyncedUserDocument(
     val recentSearches: List<String>
 )
 
-class SpiritualShopRepository(
+class SpiritualShopRepository @JvmOverloads constructor(
     private val auth: FirebaseAuth = Firebase.auth,
     private val db: FirebaseFirestore = Firebase.firestore
 ) {

@@ -92,7 +92,7 @@ data class SpiritualShopUiState(
     fun activeCheckoutItems(): List<CartItem> = buyNowItem?.let { listOf(it) } ?: cartItems
 }
 
-class AppViewModel(
+class AppViewModel @JvmOverloads constructor(
     private val repository: SpiritualShopRepository = SpiritualShopRepository()
 ) : ViewModel() {
 
