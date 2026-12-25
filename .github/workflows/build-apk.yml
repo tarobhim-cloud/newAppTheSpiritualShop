@@ -80,18 +80,18 @@ jobs:
           fi
           echo "Gradle validation passed: active Gradle version is exactly 9.3.1."
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Verify Android SDK environment
         shell: bash
         run: |
           set -euo pipefail
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          echo "ANDROID_HOME=${ANDROID_HOME:-}"
-          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-}"
-          if [ -z "${SDK_ROOT}" ] || [ ! -d "${SDK_ROOT}" ]; then
-            echo "::error::Android SDK root directory is missing (ANDROID_HOME/ANDROID_SDK_ROOT not set)."
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="${SDK_ROOT}"
+          export ANDROID_SDK_ROOT="${SDK_ROOT}"
+          echo "ANDROID_HOME=${ANDROID_HOME}" >> "${GITHUB_ENV}"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT}" >> "${GITHUB_ENV}"
+          echo "ANDROID_HOME=${ANDROID_HOME}"
+          if [ ! -d "${SDK_ROOT}" ]; then
+            echo "::error::Android SDK root directory not found at ${SDK_ROOT}."
             exit 1
           fi
           SDKMANAGER=""
@@ -100,43 +100,41 @@ jobs:
           elif [ -x "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" ]; then
             SDKMANAGER="${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
           else
-            echo "::error::Android SDK command-line tools (sdkmanager) are not accessible."
+            FOUND_SM="$(find "${SDK_ROOT}/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1 || true)"
+            if [ -n "${FOUND_SM}" ] && [ -x "${FOUND_SM}" ]; then
+              SDKMANAGER="${FOUND_SM}"
+            fi
+          fi
+          if [ -z "${SDKMANAGER}" ]; then
+            echo "::error::Android SDK command-line tools (sdkmanager) are not accessible under ${SDK_ROOT}."
             exit 1
           fi
           echo "Using sdkmanager: ${SDKMANAGER}"
 
-          # Accept Android SDK licenses
+          # Accept Android SDK licenses safely
           set +o pipefail
           yes | "${SDKMANAGER}" --licenses >/dev/null 2>&1 || true
           set -o pipefail
 
-          # Confirm exact SDK platform and build-tools matching app/build.gradle.kts
-          # (compileSdk = release(36) { minorApiLevel = 1 } -> platforms;android-36.1)
+          # Ensure required platform and build-tools matching app/build.gradle.kts are available
           REQUIRED_PLATFORM="platforms;android-36.1"
           REQUIRED_BUILD_TOOLS="build-tools;36.0.0"
 
-          INSTALLED="$("${SDKMANAGER}" --list_installed 2>/dev/null || true)"
-          TO_INSTALL=()
-          if [ ! -d "${SDK_ROOT}/platforms/android-36.1" ] && ! echo "${INSTALLED}" | grep -q "${REQUIRED_PLATFORM}"; then
-            TO_INSTALL+=("${REQUIRED_PLATFORM}")
-          fi
-          if [ ! -d "${SDK_ROOT}/build-tools/36.0.0" ] && ! echo "${INSTALLED}" | grep -q "${REQUIRED_BUILD_TOOLS}"; then
-            TO_INSTALL+=("${REQUIRED_BUILD_TOOLS}")
-          fi
-          if [ "${#TO_INSTALL[@]}" -gt 0 ]; then
-            echo "Installing missing required Android SDK components: ${TO_INSTALL[*]}"
-            "${SDKMANAGER}" --install "${TO_INSTALL[@]}"
-          fi
-
           if [ ! -d "${SDK_ROOT}/platforms/android-36.1" ]; then
-            echo "::error::Required Android SDK platform android-36.1 is not installed."
-            exit 1
+            echo "Installing ${REQUIRED_PLATFORM}..."
+            if ! "${SDKMANAGER}" --install "${REQUIRED_PLATFORM}"; then
+              echo "::warning::sdkmanager could not pre-install ${REQUIRED_PLATFORM}; Gradle will attempt to resolve compileSdk."
+            fi
+          fi
+          if [ ! -d "${SDK_ROOT}/build-tools/36.0.0" ]; then
+            echo "Installing ${REQUIRED_BUILD_TOOLS}..."
+            "${SDKMANAGER}" --install "${REQUIRED_BUILD_TOOLS}" || true
           fi
           if [ ! -d "${SDK_ROOT}/build-tools" ] || [ -z "$(find "${SDK_ROOT}/build-tools" -mindepth 1 -maxdepth 1 -type d)" ]; then
             echo "::error::No Android SDK build-tools directory found under ${SDK_ROOT}/build-tools."
             exit 1
           fi
-          echo "Android SDK validation passed: ${REQUIRED_PLATFORM} and build-tools are available."
+          echo "Android SDK validation complete."
 
       - name: Create temporary debug keystore
         shell: bash
@@ -382,7 +380,8 @@ jobs:
             exit 1
           fi
 
-          NOTES="$(cat <<EOF
+          NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+          cat > "${NOTES_FILE}" <<EOF
           Automatically generated Android Debug APK built using GitHub Actions.
 
           - **Workflow Run Number:** ${GITHUB_RUN_NUMBER}
@@ -397,13 +396,23 @@ jobs:
           Download the \`.apk\` file directly from the **Assets** section below (not the GitHub Actions Artifact \`.zip\`).
           If your phone already has an older build signed with a different key, uninstall it once before installing this APK.
           EOF
-          )"
 
-          gh release create "${RELEASE_TAG}" "${ASSET_PATH}" \
+          RELEASE_LOG="${RUNNER_TEMP}/gh-release.log"
+          if ! gh release create "${RELEASE_TAG}" "${ASSET_PATH}" \
+            --repo "${GITHUB_REPOSITORY}" \
             --target "${GITHUB_SHA}" \
             --title "${RELEASE_TITLE}" \
-            --notes "${NOTES}" \
-            --latest
+            --notes-file "${NOTES_FILE}" \
+            --latest 2>&1 | tee "${RELEASE_LOG}"; then
+            ERR_TEXT="$(cat "${RELEASE_LOG}" || true)"
+            echo "::error::gh release create failed. Check Settings > Actions > General > Workflow permissions (Read and write permissions)."
+            if echo "${ERR_TEXT}" | grep -qiE "403|forbidden|not accessible by integration"; then
+              echo "reason=permission_denied" >> "${GITHUB_OUTPUT}"
+            else
+              echo "reason=release_create_failed" >> "${GITHUB_OUTPUT}"
+            fi
+            exit 1
+          fi
 
       - name: Report APK download result
         if: always()
@@ -411,6 +420,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLISH_OUTCOME: ${{ steps.publish_release.outcome }}
+          PUBLISH_REASON: ${{ steps.publish_release.outputs.reason }}
           VERIFY_OUTCOME: ${{ steps.verify_apk.outcome }}
           ARTIFACT_OUTCOME: ${{ steps.upload_artifact.outcome }}
           RELEASE_TAG: ${{ steps.publish_release.outputs.release_tag }}
@@ -419,26 +429,31 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${PUBLISH_OUTCOME}" = "success" ] && [ -n "${RELEASE_TAG}" ]; then
-            if RELEASE_JSON="$(gh release view "${RELEASE_TAG}" --json tagName,name,url,assets 2>/dev/null)"; then
+            if RELEASE_JSON="$(gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --json tagName,name,url,assets 2>/dev/null)"; then
               VERIFIED_TAG="$(echo "${RELEASE_JSON}" | jq -r '.tagName // empty')"
               VERIFIED_TITLE="$(echo "${RELEASE_JSON}" | jq -r '.name // empty')"
               RELEASE_URL="$(echo "${RELEASE_JSON}" | jq -r '.url // empty')"
+              DIRECT_APK_URL="$(echo "${RELEASE_JSON}" | jq -r --arg name "${ASSET_NAME}" '(.assets[] | select(.name == $name) | .url) // empty')"
               HAS_ASSET="$(echo "${RELEASE_JSON}" | jq -r --arg name "${ASSET_NAME}" '[.assets[].name] | index($name) != null')"
               if [ "${VERIFIED_TAG}" = "${RELEASE_TAG}" ] && [ -n "${RELEASE_URL}" ] && [ "${HAS_ASSET}" = "true" ]; then
                 echo "GitHub Release published and verified:"
                 echo "  Tag: ${VERIFIED_TAG}"
                 echo "  Title: ${VERIFIED_TITLE}"
-                echo "  URL: ${RELEASE_URL}"
+                echo "  Release URL: ${RELEASE_URL}"
+                echo "  Direct APK Download URL: ${DIRECT_APK_URL:-<see Assets section>}"
                 echo "  APK asset: ${ASSET_NAME} (attached)"
                 {
                   echo "## Android Debug APK Published"
                   echo ""
                   echo "- **Release Tag:** \`${VERIFIED_TAG}\`"
                   echo "- **Release Title:** ${VERIFIED_TITLE}"
-                  echo "- **Direct Release URL:** ${RELEASE_URL}"
+                  echo "- **Release Page URL:** ${RELEASE_URL}"
+                  if [ -n "${DIRECT_APK_URL}" ]; then
+                    echo "- **Direct APK Download Link:** ${DIRECT_APK_URL}"
+                  fi
                   echo "- **APK Asset Filename:** \`${ASSET_NAME}\` (confirmed attached)"
                   echo ""
-                  echo "To install on your Android phone, open the release URL above and download \`${ASSET_NAME}\` directly from the **Assets** section."
+                  echo "To install on your Android phone, tap the **Direct APK Download Link** above (or open the Release Page URL and download \`${ASSET_NAME}\` from **Assets**)."
                   echo ""
                   echo "Backup copy: the \`app-debug-apk\` artifact remains available in the GitHub Actions **Artifacts** section."
                 } >> "${GITHUB_STEP_SUMMARY}"
@@ -463,11 +478,14 @@ jobs:
           elif [ "${VERIFY_OUTCOME}" = "success" ] && [ "${ARTIFACT_OUTCOME}" = "success" ]; then
             echo "::warning::GitHub Release publishing failed, but APK compilation and validation succeeded. The 'app-debug-apk' Actions artifact is available for download."
             {
-              echo "## Debug APK Release Publishing Warning"
+              echo "## Debug APK Release Publishing Failed"
               echo ""
               echo "- **APK compilation:** Succeeded"
               echo "- **APK static validation:** Succeeded"
               echo "- **GitHub Release publishing:** Failed (no release confirmed)"
+              if [ "${PUBLISH_REASON}" = "permission_denied" ]; then
+                echo "- **Likely Cause:** GitHub Actions token lacks write permission. Enable **Settings → Actions → General → Workflow permissions → Read and write permissions**, then re-run this workflow."
+              fi
               echo "- **Backup Actions artifact:** Available under **Artifacts** as \`app-debug-apk\` (download and unzip to extract \`app-debug.apk\`)"
             } >> "${GITHUB_STEP_SUMMARY}"
           else
