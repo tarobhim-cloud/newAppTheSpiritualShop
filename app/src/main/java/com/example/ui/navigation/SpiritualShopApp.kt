@@ -245,21 +245,9 @@ fun SpiritualShopApp(
                 }
                 true
             }
-            catLower.contains("pandit portal") || textLower.contains("open pandit portal") -> {
-                navController.navigate(Routes.panditPortal(false)) {
-                    launchSingleTop = true
-                }
-                true
-            }
             catLower.contains("pandit") || textLower.contains("pandit") -> {
-                if (uiState.panditApplication != null && textLower.contains("verify")) {
-                    navController.navigate(Routes.panditPortal(false)) {
-                        launchSingleTop = true
-                    }
-                } else {
-                    navController.navigate(Routes.ordersBookings(1)) {
-                        launchSingleTop = true
-                    }
+                navController.navigate(Routes.ordersBookings(1)) {
+                    launchSingleTop = true
                 }
                 true
             }
@@ -561,7 +549,6 @@ fun SpiritualShopApp(
                     SplashScreen(
                         onFinish = {
                             val nextRoute = when {
-                                uiState.userProfile.isSignedIn && uiState.panditApplication != null -> Routes.panditPortal(false)
                                 uiState.userProfile.isSignedIn -> Routes.HOME
                                 uiState.hasCompletedOnboarding -> Routes.signIn()
                                 else -> Routes.ONBOARDING
@@ -667,8 +654,7 @@ fun SpiritualShopApp(
                         onPujaServiceClick = { navController.navigate(Routes.pujaDetail(it)) },
                         onConsultancyClick = { navController.navigate(Routes.consultancyDetail(it)) },
                         onViewAllProducts = { navController.navigate(Routes.products("all")) },
-                        onUserLoginClick = { navController.navigate(Routes.signIn("user")) },
-                        onPanditLoginClick = { navController.navigate(Routes.panditPortal(false)) }
+                        onUserLoginClick = { navController.navigate(Routes.signIn("user")) }
                     )
                 }
 
@@ -696,8 +682,7 @@ fun SpiritualShopApp(
                         onBack = null,
                         onCartClick = { navController.navigate(Routes.CART) },
                         onViewProfile = { navController.navigate(Routes.panditDetail(it)) },
-                        onBookNow = { navController.navigate(Routes.panditBooking(it)) },
-                        onOpenPanditPortal = { reg -> navController.navigate(Routes.panditPortal(reg)) }
+                        onBookNow = { navController.navigate(Routes.panditBooking(it)) }
                     )
                 }
 
@@ -712,8 +697,7 @@ fun SpiritualShopApp(
                         onBack = { navController.popBackStack() },
                         onCartClick = { navController.navigate(Routes.CART) },
                         onViewProfile = { navController.navigate(Routes.panditDetail(it)) },
-                        onBookNow = { navController.navigate(Routes.panditBooking(it)) },
-                        onOpenPanditPortal = { reg -> navController.navigate(Routes.panditPortal(reg)) }
+                        onBookNow = { navController.navigate(Routes.panditBooking(it)) }
                     )
                 }
 
@@ -754,7 +738,6 @@ fun SpiritualShopApp(
                         onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
                         onOpenInfoPage = { type -> navController.navigate(Routes.infoPage(type)) },
                         onOpenSellerAdmin = { navController.navigate(Routes.SELLER_ADMIN) },
-                        onOpenPanditPortal = { reg -> navController.navigate(Routes.panditPortal(reg)) },
                         onSignIn = { navController.navigate(Routes.signIn("user")) },
                         onLogout = {
                             viewModel.logout {
@@ -946,26 +929,17 @@ fun SpiritualShopApp(
                     )
                 }
 
-                // PANDIT JI PARTNER PORTAL (Login, Registration Form & Post-Login Screenshot Dashboard)
+                // Pandit Ji partner portal is now a dedicated standalone APK (com.thespiritualshop.panditji).
                 composable(
                     route = Routes.PANDIT_PORTAL,
                     arguments = listOf(navArgument("register") {
                         type = NavType.BoolType
                         defaultValue = false
                     })
-                ) { backStack ->
-                    val openReg = backStack.arguments?.getBoolean("register") ?: false
-                    PanditJiStandaloneApp(
-                        viewModel = viewModel,
-                        openRegistrationInitially = openReg,
-                        onBack = { navigateBackOrHome() },
-                        onAfterSignOut = {
-                            navController.navigate(Routes.HOME) {
-                                popUpTo(0) { inclusive = true }
-                                launchSingleTop = true
-                            }
-                        }
-                    )
+                ) {
+                    LaunchedEffect(Unit) {
+                        navigateToTab(Routes.PANDITS)
+                    }
                 }
 
                 // PUJA & KATHA

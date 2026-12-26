@@ -139,57 +139,6 @@ fun AccountScreen(
                 }
             }
 
-            // Show Pandit Dashboard shortcut ONLY if this signed-in account is already a registered Pandit Ji
-            val panditApp = uiState.panditApplication
-            if (profile.isSignedIn && panditApp != null) {
-                item {
-                    val isApprovedPandit = panditApp.verificationStatus == PanditVerificationStatus.APPROVED
-                    Card(
-                        onClick = { onOpenPanditPortal(false) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("account_pandit_portal_card"),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = PureWhite),
-                        border = BorderStroke(1.3.dp, if (isApprovedPandit && panditApp.isLiveOnline) SuccessGreen else PremiumSaffron)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(SaffronSoft),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Filled.SelfImprovement, contentDescription = null, tint = DeepMaroon, modifier = Modifier.size(24.dp))
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "My Pandit Ji Dashboard",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = DeepMaroon,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = if (isApprovedPandit) {
-                                        "${if (panditApp.isLiveOnline) "● LIVE" else "Offline"} • ${uiState.pendingPanditRequestsCount} new Puja request(s)"
-                                    } else {
-                                        "Status: ${panditApp.verificationStatus.label}"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (isApprovedPandit && panditApp.isLiveOnline) SuccessGreen else MutedText
-                                )
-                            }
-                            Icon(Icons.Filled.ChevronRight, contentDescription = "Open Pandit Dashboard", tint = DeepMaroon)
-                        }
-                    }
-                }
-            }
-
             // Store Owner Live Seller Admin Card (Visible ONLY to verified store owner email)
             if (uiState.isStoreOwner) {
                 item {

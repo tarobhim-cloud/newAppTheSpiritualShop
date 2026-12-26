@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pandit Ji Partner</string>
+    <string name="app_tagline">पंडित जी पार्टनर • लाइव पूजा बुकिंग व अर्निंग डैशबोर्ड</string>
+    <string name="notif_channel_name">Puja Booking Alerts</string>
+    <string name="notif_channel_desc">Instant alerts when a devotee books a Puja with you</string>
+</resources>

@@ -268,6 +268,7 @@ service cloud.firestore {
              isValidOptionalString(data, 'bankAccountNumber', 32) &&
              isValidOptionalString(data, 'bankIfscCode', 20) &&
              isValidOptionalString(data, 'upiId', 120) &&
+             isValidOptionalString(data, 'upiLink', 240) &&
              data.verificationStatus in ['PENDING', 'APPROVED', 'REJECTED'] &&
              data.bankVerified is bool;
     }
@@ -283,6 +284,7 @@ service cloud.firestore {
              data.pujaType is string && data.pujaType.size() >= 1 && data.pujaType.size() <= 140 &&
              data.samagriOption in ['PANDIT_ONLY', 'PANDIT_PLUS_SAMAGRI', 'COMPLETE_ARRANGEMENT'] &&
              isValidOptionalString(data, 'samagriDetails', 800) &&
+             isValidOptionalString(data, 'arrivalTimeFrame', 80) &&
              data.preferredDate is string && data.preferredDate.size() >= 1 && data.preferredDate.size() <= 40 &&
              data.preferredTime is string && data.preferredTime.size() >= 1 && data.preferredTime.size() <= 40 &&
              data.city is string && data.city.size() >= 1 && data.city.size() <= 80 &&
@@ -297,7 +299,8 @@ service cloud.firestore {
              !('bankIfscCode' in data) &&
              !('bankAccountHolderName' in data) &&
              !('bankName' in data) &&
-             !('upiId' in data);
+             !('upiId' in data) &&
+             !('upiLink' in data);
     }
 
     // 4. Admin Role Registries & Owner-Authorized Team Invites (prevents customer self-promotion)
@@ -415,6 +418,18 @@ service cloud.firestore {
               'chatRate', 'callRate', 'videoCallRate',
               'chatDiscountPercent', 'callDiscountPercent', 'updatedAt'
             ])) ||
+           // Approved Pandit updating strictly private bank/UPI payout details (resets verification for admin review)
+           (existing().verificationStatus == 'APPROVED' &&
+            incoming().verificationStatus == 'APPROVED' &&
+            incoming().bankVerified == false &&
+            (!('upiVerified' in incoming()) || incoming().upiVerified == false) &&
+            (!('livePanditId' in incoming()) || incoming().livePanditId == existing().livePanditId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'bankAccountHolderName', 'bankName', 'bankAccountNumber', 'bankIfscCode',
+              'upiId', 'upiLink', 'bankVerified', 'upiVerified',
+              'nameMatched', 'accountVerified', 'ifscVerified', 'updatedAt'
+            ]) &&
+            isValidPanditApplication(incoming())) ||
            // Pending or Rejected Pandit editing & resubmitting application (cannot self-approve or go live)
            (existing().verificationStatus in ['PENDING', 'REJECTED'] &&
             incoming().verificationStatus == 'PENDING' &&
@@ -455,7 +470,7 @@ service cloud.firestore {
          incoming().status in ['UPCOMING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] &&
          incoming().diff(existing()).affectedKeys().hasOnly([
            'panditVerificationStatus', 'status', 'panditNote', 'samagriVerified',
-           'verifiedAt', 'confirmedAt', 'updatedAt'
+           'arrivalTimeFrame', 'verifiedAt', 'confirmedAt', 'updatedAt'
          ]))
       );
 

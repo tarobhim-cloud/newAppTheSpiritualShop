@@ -25,3 +25,4 @@ dependencyResolutionManagement {
 rootProject.name = "The Spiritual Shop"
 
 include(":app")
+include(":panditji")

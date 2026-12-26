@@ -1,0 +1,25 @@
+package com.thespiritualshop.panditji.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+val PanditCreamBg = Color(0xFFFBF7EC)
+val PanditCardBg = Color(0xFFFFFDF7)
+val PanditCardBorder = Color(0xFFDDD1B8)
+val PanditDivider = Color(0xFFEDE3CE)
+val PanditBurntOrange = Color(0xFFC85000)
+val PanditBurntOrangeDark = Color(0xFF9E3F00)
+val PanditGoldRing = Color(0xFFC59318)
+val PanditGoldSoft = Color(0xFFFFF3CC)
+val PanditPeachPill = Color(0xFFFCE7D2)
+val PanditWalletBg = Color(0xFFFFF4E3)
+val PanditWalletBorder = Color(0xFFE2B986)
+val PanditDeepMaroon = Color(0xFF5B1A18)
+val PanditInkDark = Color(0xFF1A1410)
+val PanditInkMuted = Color(0xFF5D5348)
+val PanditEmerald = Color(0xFF2E8B57)
+val PanditEmeraldSoft = Color(0xFFE5F6EC)
+val PanditDangerRed = Color(0xFFC62828)
+val PanditDangerSoft = Color(0xFFFDECEC)
+val PanditPureWhite = Color(0xFFFFFFFF)
+val PanditInfoBlue = Color(0xFF1D4ED8)
+val PanditInfoBlueSoft = Color(0xFFEBF2FF)

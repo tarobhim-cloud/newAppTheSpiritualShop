@@ -297,7 +297,7 @@ fun HomeScreen(
             }
         }
 
-        // Guest-only Welcome Back bar with User Login & Pandit Ji Login (strictly hidden once logged in)
+        // Guest-only Customer Welcome bar (strictly hidden once logged in)
         if (!uiState.userProfile.isSignedIn) {
             item {
                 Card(
@@ -318,50 +318,30 @@ fun HomeScreen(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "Welcome Back",
+                                text = "Welcome to The Spiritual Shop",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = DeepMaroon,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Select User Login or Pandit Ji Login to Sign In / Sign Up",
+                                text = "Sign in to manage your orders, Puja bookings, wishlist & live updates.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MutedText
                             )
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        Button(
+                            onClick = onUserLoginClick,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("home_user_login_button"),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = DeepMaroon),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                         ) {
-                            Button(
-                                onClick = onUserLoginClick,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(46.dp)
-                                    .testTag("home_user_login_button"),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = DeepMaroon),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Icon(Icons.Outlined.Person, contentDescription = null, tint = PureWhite, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("User Login", color = PureWhite, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
-                            }
-                            OutlinedButton(
-                                onClick = onPanditLoginClick,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(46.dp)
-                                    .testTag("home_pandit_login_button"),
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.3.dp, PremiumSaffron),
-                                colors = ButtonDefaults.outlinedButtonColors(containerColor = PureWhite),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Icon(Icons.Outlined.SelfImprovement, contentDescription = null, tint = DeepMaroon, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Pandit Ji Login", color = DeepMaroon, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
-                            }
+                            Icon(Icons.Outlined.Person, contentDescription = null, tint = PureWhite, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Customer Sign In / Sign Up", color = PureWhite, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }

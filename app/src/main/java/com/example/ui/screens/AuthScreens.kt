@@ -41,8 +41,6 @@ fun SignInScreen(
     onOpenPanditLogin: () -> Unit = {},
     onOpenPanditRegister: () -> Unit = {}
 ) {
-    // "" = Welcome Back role chooser | "user" = User Sign In / Sign Up view
-    var selectedRole by remember(initialRole) { mutableStateOf(initialRole) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -73,16 +71,12 @@ fun SignInScreen(
             Spacer(modifier = Modifier.height(22.dp))
 
             Text(
-                text = "Welcome Back",
+                text = "Customer Sign In",
                 style = MaterialTheme.typography.headlineLarge,
                 color = DarkText
             )
             Text(
-                text = if (selectedRole == "user") {
-                    "User Account • Sign in or create a new user registration for instant shopping & Puja booking"
-                } else {
-                    "Choose your login type below to continue to The Spiritual Shop"
-                },
+                text = "Sign in or create a customer account for Puja Samagri shopping & booking Pandit Ji",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MutedText,
                 textAlign = TextAlign.Center
@@ -90,182 +84,28 @@ fun SignInScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            if (selectedRole != "user") {
-                // ==================== WELCOME BACK: TWO ROLE BUTTONS ====================
-                // 1. User Login Button Card
-                Card(
-                    onClick = {
-                        onClearError()
-                        localError = null
-                        selectedRole = "user"
-                    },
-                    enabled = !isLoading,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("welcome_user_login_button"),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = DeepMaroon),
-                    border = BorderStroke(1.5.dp, GoldenAccent),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = PureWhite.copy(alpha = 0.16f),
-                            modifier = Modifier.size(50.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Person,
-                                    contentDescription = null,
-                                    tint = PureWhite,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
-                        }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                text = "User Login",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = PureWhite,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Sign In or Create User Registration • Shop Puja Samagri & Book Pandit Ji",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = WarmCream
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.Outlined.ChevronRight,
-                            contentDescription = "Open User Login",
-                            tint = GoldenAccent,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // 2. Pandit Ji Login Button Card
-                Card(
-                    onClick = {
-                        onClearError()
-                        localError = null
-                        onOpenPanditLogin()
-                    },
-                    enabled = !isLoading,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("signin_pandit_login_button"),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = WarmCream),
-                    border = BorderStroke(1.5.dp, PremiumSaffron),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = PremiumSaffron.copy(alpha = 0.16f),
-                            modifier = Modifier.size(50.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Outlined.SelfImprovement,
-                                    contentDescription = null,
-                                    tint = DeepMaroon,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
-                        }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                text = "Pandit Ji Login",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = DeepMaroon,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Sign In, Sign Up & New Pandit Ji Registration • Go LIVE for Puja Bookings",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MutedText
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.Outlined.ChevronRight,
-                            contentDescription = "Open Pandit Ji Login",
-                            tint = DeepMaroon,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                TextButton(
-                    onClick = onContinueGuest,
-                    enabled = !isLoading,
-                    modifier = Modifier.testTag("signin_guest_button")
-                ) {
-                    Text(
-                        text = "Browse Store as Guest",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = PremiumSaffron
-                    )
-                }
-            } else {
-                // ==================== USER LOGIN FLOW (STRICTLY USER ONLY — ZERO PANDIT OPTIONS) ====================
+            run {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(
-                        onClick = {
-                            onClearError()
-                            localError = null
-                            selectedRole = ""
-                        },
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-                        modifier = Modifier.testTag("user_login_back_role_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back to Role Selection",
-                            tint = DeepMaroon,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Back", color = DeepMaroon, style = MaterialTheme.typography.labelLarge)
-                    }
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = SaffronSoft,
                         border = BorderStroke(1.dp, GoldenAccent)
                     ) {
                         Text(
-                            text = "User Login",
+                            text = "Customer Account • The Spiritual Shop",
                             style = MaterialTheme.typography.labelMedium,
                             color = DeepMaroon,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 // Sign In / Sign Up Action Switcher for User
                 Row(
