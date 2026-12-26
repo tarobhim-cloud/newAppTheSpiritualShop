@@ -20,3 +20,6 @@ debug.keystore
 node_modules/
 web-react/node_modules/
 functions/node_modules/
+apk/
+*.apk
+*.aab

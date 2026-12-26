@@ -38,4 +38,20 @@ class ExampleRobolectricTest {
         assertNotNull(AppViewModel::class.java.getDeclaredConstructor())
         assertNotNull(SpiritualShopRepository::class.java.getDeclaredConstructor())
     }
+
+    @Test
+    fun `startup diagnostics records and clears crash report`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        StartupDiagnostics.clearCrashReport(context)
+        StartupDiagnostics.saveCrashReport(
+            context = context,
+            threadName = "main",
+            throwable = IllegalStateException("Test startup failure")
+        )
+        val report = StartupDiagnostics.peekRecentCrashReport(context)
+        assertNotNull(report)
+        assertEquals(true, report!!.contains("Test startup failure"))
+        StartupDiagnostics.clearCrashReport(context)
+        assertEquals(null, StartupDiagnostics.peekRecentCrashReport(context))
+    }
 }
