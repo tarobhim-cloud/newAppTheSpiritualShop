@@ -117,6 +117,41 @@ jobs:
           fi
           echo "Debug keystore ready at ${KEYSTORE_PATH}."
 
+      - name: Ensure Firebase google-services.json is present
+        shell: bash
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          set -euo pipefail
+          GS_PATH="app/google-services.json"
+
+          if [ ! -s "${GS_PATH}" ] && [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
+            echo "Restoring ${GS_PATH} from GitHub Secret GOOGLE_SERVICES_JSON..."
+            TRIMMED="$(printf '%s' "${GOOGLE_SERVICES_JSON}" | sed -e 's/^[[:space:]]*//')"
+            if [[ "${TRIMMED}" == \{* ]]; then
+              printf '%s' "${GOOGLE_SERVICES_JSON}" > "${GS_PATH}"
+            else
+              printf '%s' "${GOOGLE_SERVICES_JSON}" | tr -d '\r\n ' | base64 --decode > "${GS_PATH}"
+            fi
+          fi
+
+          if [ ! -s "${GS_PATH}" ]; then
+            echo "::error::Missing app/google-services.json! AI Studio does not push google-services.json to GitHub. Add it as a GitHub Repository Secret named GOOGLE_SERVICES_JSON (paste the full contents of app/google-services.json) or commit app/google-services.json to the repo, then re-run this workflow."
+            {
+              echo "## ❌ Build Stopped: Missing \`app/google-services.json\`"
+              echo ""
+              echo "Both APKs require Firebase config from \`app/google-services.json\`."
+              echo "1. Open **AI Studio → Files → \`app/google-services.json\`** and copy its full JSON."
+              echo "2. Open **GitHub Repo → Settings → Secrets and variables → Actions → New repository secret**."
+              echo "3. Name: \`GOOGLE_SERVICES_JSON\`, Secret: paste the copied JSON."
+              echo "4. Re-run this workflow (**Actions → Re-run all jobs**)."
+            } >> "${GITHUB_STEP_SUMMARY}"
+            exit 1
+          fi
+
+          jq -e '.project_info.project_id and (.client[0].client_info.mobilesdk_app_id) and (.client[0].api_key[0].current_key)' "${GS_PATH}" >/dev/null
+          echo "Validated ${GS_PATH} for project: $(jq -r '.project_info.project_id' "${GS_PATH}")"
+
       - name: Build Customer and Pandit Ji Partner Debug APKs
         shell: bash
         run: |
@@ -193,7 +228,27 @@ jobs:
             APK_SIZE="$(du -h "${APK_PATH}" | awk '{print $1}')"
             "${APKSIGNER}" verify --min-sdk-version 21 --verbose "${APK_PATH}" | grep -E "Verifies|Verified using v[123] scheme|Number of signers"
             "${ZIPALIGN}" -c -P 16 4 "${APK_PATH}" || "${ZIPALIGN}" -c 4 "${APK_PATH}"
-            echo "${LABEL} validated: ${PKG_NAME} (${APK_SIZE}) at ${APK_PATH}"
+
+            # Strictly verify Firebase configuration resources are embedded and non-empty
+            local RES_DUMP
+            RES_DUMP="$("${AAPT2}" dump resources "${APK_PATH}")"
+            if [ "${OUT_PREFIX}" = "customer" ]; then
+              for KEY in "string/google_app_id" "string/google_api_key" "string/project_id"; do
+                if ! echo "${RES_DUMP}" | grep -A 1 "${KEY}" | grep -q '"[^"]\+"'; then
+                  echo "::error::${LABEL} APK is missing non-empty Firebase resource '${KEY}'!"
+                  exit 1
+                fi
+              done
+            else
+              for KEY in "string/pnd_firebase_app_id" "string/pnd_firebase_api_key" "string/pnd_firebase_project_id"; do
+                if ! echo "${RES_DUMP}" | grep -A 1 "${KEY}" | grep -q '"[^"]\+"'; then
+                  echo "::error::${LABEL} APK is missing non-empty Firebase resource '${KEY}'!"
+                  exit 1
+                fi
+              done
+            fi
+
+            echo "${LABEL} validated (with embedded Firebase config): ${PKG_NAME} (${APK_SIZE}) at ${APK_PATH}"
             echo "${OUT_PREFIX}_pkg=${PKG_NAME}" >> "${GITHUB_OUTPUT}"
             echo "${OUT_PREFIX}_size=${APK_SIZE}" >> "${GITHUB_OUTPUT}"
           }

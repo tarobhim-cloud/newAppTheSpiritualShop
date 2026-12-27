@@ -135,7 +135,7 @@ fun ensureFirebaseInitialized(context: Context): Result<Unit> {
         }
         val options = FirebaseOptions.fromResource(appContext)
             ?: throw IllegalStateException(
-                "Firebase configuration is missing from this APK build. Verify app/google-services.json is included before building."
+                "Firebase configuration is missing from this APK build. Add app/google-services.json (or GitHub Secret GOOGLE_SERVICES_JSON) and rebuild the APK."
             )
         FirebaseApp.initializeApp(appContext, options)
         Unit

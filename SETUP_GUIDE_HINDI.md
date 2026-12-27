@@ -15,14 +15,18 @@
 
 ## 2. दोनों APK और पूरा पैक कैसे डाउनलोड करें
 1. AI Studio में **GitHub** बटन से यह प्रोजेक्ट अपने GitHub रिपॉज़िटरी के `main` ब्रांच पर पुश करें।
-2. GitHub रिपॉज़िटरी में **Actions → Build Android Debug APKs** रन पूरा होने दें (या **Run workflow** दबाएँ)।
-3. **Releases → Latest → Assets** से ये सभी फ़ाइलें सीधे डाउनलोड करें:
+2. **जरूरी (एक बार करें):** AI Studio सुरक्षा के कारण `app/google-services.json` को GitHub पर पुश नहीं करता। इसलिए GitHub रिपॉज़िटरी में जाएँ:
+   - **Settings → Secrets and variables → Actions → New repository secret**
+   - Name: **`GOOGLE_SERVICES_JSON`**
+   - Secret: AI Studio में `app/google-services.json` फ़ाइल खोलकर उसका पूरा JSON टेक्स्ट पेस्ट करें और **Add secret** दबाएँ।
+3. GitHub रिपॉज़िटरी में **Actions → Build Android Debug APKs** रन करें / **Re-run all jobs** दबाएँ।
+4. **Releases → Latest → Assets** से ये सभी फ़ाइलें सीधे डाउनलोड करें:
    - `The-Spiritual-Shop-Customer-debug-build-*.apk`
    - `The-Spiritual-Shop-PanditJi-Partner-debug-build-*.apk`
    - `firestore.rules`
    - `firestore.indexes.json`
    - `SETUP_GUIDE_HINDI.md`
-4. पूरा सोर्स कोड डाउनलोड करने के लिए GitHub में **Code → Download ZIP** (या AI Studio से **Export ZIP**) चुनें।
+5. पूरा सोर्स कोड डाउनलोड करने के लिए GitHub में **Code → Download ZIP** (या AI Studio से **Export ZIP**) चुनें।
 
 ## 3. Firebase Rules अपडेट करना (एक बार करना ज़रूरी है)
 ### तरीका A — Firebase Console से

@@ -13,6 +13,7 @@ fun readFirebaseResValues(): Map<String, String> {
   val projectInfo = json["project_info"] as? Map<String, Any?> ?: return emptyMap()
   val projectId = projectInfo["project_id"] as? String ?: ""
   val senderId = projectInfo["project_number"] as? String ?: ""
+  val storageBucket = projectInfo["storage_bucket"] as? String ?: ""
   val clients = json["client"] as? List<Map<String, Any?>> ?: emptyList()
   val firstClient = clients.firstOrNull() ?: return emptyMap()
   val clientInfo = firstClient["client_info"] as? Map<String, Any?>
@@ -23,6 +24,7 @@ fun readFirebaseResValues(): Map<String, String> {
   return mapOf(
     "pnd_firebase_project_id" to projectId,
     "pnd_firebase_sender_id" to senderId,
+    "pnd_firebase_storage_bucket" to storageBucket,
     "pnd_firebase_app_id" to appId,
     "pnd_firebase_api_key" to apiKey
   )
@@ -39,9 +41,12 @@ android {
     versionCode = 1
     versionName = "1.0"
 
-    readFirebaseResValues().forEach { (key, value) ->
-      resValue("string", key, value)
-    }
+    val firebaseRes = readFirebaseResValues()
+    resValue("string", "pnd_firebase_project_id", firebaseRes["pnd_firebase_project_id"] ?: "")
+    resValue("string", "pnd_firebase_sender_id", firebaseRes["pnd_firebase_sender_id"] ?: "")
+    resValue("string", "pnd_firebase_storage_bucket", firebaseRes["pnd_firebase_storage_bucket"] ?: "")
+    resValue("string", "pnd_firebase_app_id", firebaseRes["pnd_firebase_app_id"] ?: "")
+    resValue("string", "pnd_firebase_api_key", firebaseRes["pnd_firebase_api_key"] ?: "")
   }
 
   signingConfigs {

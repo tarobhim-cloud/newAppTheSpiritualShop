@@ -52,13 +52,14 @@ internal object PartnerStartupSafety {
             if (FirebaseApp.getApps(appContext).isNotEmpty()) {
                 return null
             }
-            val projectId = getStringByName(appContext, "pnd_firebase_project_id")
-            val appId = getStringByName(appContext, "pnd_firebase_app_id")
-            val apiKey = getStringByName(appContext, "pnd_firebase_api_key")
-            val senderId = getStringByName(appContext, "pnd_firebase_sender_id")
+            val projectId = appContext.getString(R.string.pnd_firebase_project_id).trim()
+            val appId = appContext.getString(R.string.pnd_firebase_app_id).trim()
+            val apiKey = appContext.getString(R.string.pnd_firebase_api_key).trim()
+            val senderId = appContext.getString(R.string.pnd_firebase_sender_id).trim()
+            val storageBucket = appContext.getString(R.string.pnd_firebase_storage_bucket).trim()
 
             if (projectId.isBlank() || appId.isBlank() || apiKey.isBlank()) {
-                return "Firebase configuration missing. Please ensure app/google-services.json exists before building."
+                return "Firebase configuration missing from this APK.\nAdd app/google-services.json (or GitHub Secret GOOGLE_SERVICES_JSON) and rebuild the APK."
             }
 
             val options = FirebaseOptions.Builder()
@@ -67,6 +68,7 @@ internal object PartnerStartupSafety {
                 .setApiKey(apiKey)
                 .apply {
                     if (senderId.isNotBlank()) setGcmSenderId(senderId)
+                    if (storageBucket.isNotBlank()) setStorageBucket(storageBucket)
                 }
                 .build()
 
@@ -76,11 +78,6 @@ internal object PartnerStartupSafety {
             Log.e(TAG, "Firebase initialization error", t)
             buildSummary("Firebase init", t)
         }
-    }
-
-    private fun getStringByName(context: Context, name: String): String {
-        val resId = context.resources.getIdentifier(name, "string", context.packageName)
-        return if (resId != 0) context.getString(resId).trim() else ""
     }
 
     fun recordCrash(context: Context, source: String, throwable: Throwable) {
