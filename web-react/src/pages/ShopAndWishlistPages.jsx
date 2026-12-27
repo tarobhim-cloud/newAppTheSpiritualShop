@@ -19,6 +19,7 @@ export function ShopPage({
   onSearchChange,
   onOpenProduct,
   onOpenBooking,
+  onBuyNow,
 }) {
   const {
     products,
@@ -188,6 +189,7 @@ export function ShopPage({
               onOpen={onOpenProduct}
               onToggleWishlist={toggleWishlist}
               onAddToCart={addToCart}
+              onBuyNow={onBuyNow}
             />
           ))}
         </div>

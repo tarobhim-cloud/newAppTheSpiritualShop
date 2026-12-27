@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,8 +57,7 @@ fun HomeScreen(
     onPujaServiceClick: (String) -> Unit,
     onConsultancyClick: (String) -> Unit,
     onViewAllProducts: () -> Unit,
-    onUserLoginClick: () -> Unit = onProfileClick,
-    onPanditLoginClick: () -> Unit = {}
+    onUserLoginClick: () -> Unit = onProfileClick
 ) {
     val banners = uiState.banners
     val bannerPagerState = rememberPagerState(pageCount = { banners.size.coerceAtLeast(1) })
@@ -105,6 +105,28 @@ fun HomeScreen(
             it.category == MainCategoryType.PARTY_DISPOSABLES ||
                 it.categoryId.equals(MainCategoryType.PARTY_DISPOSABLES.name, ignoreCase = true)
         }
+    }
+    var selectedHomeFilter by remember { mutableStateOf("ALL") }
+    val homeFilterOptions = remember(toggles) {
+        buildList {
+            add("ALL" to "All")
+            if (toggles.pujaSamagriEnabled) add(MainCategoryType.PUJA_SAMAGRI.name to "Puja Samagri")
+            if (toggles.spiritualProductsEnabled) add(MainCategoryType.SPIRITUAL_PRODUCTS.name to "Spiritual")
+            if (toggles.spiritualGiftsEnabled) add(MainCategoryType.SPIRITUAL_GIFTS.name to "Gifts")
+            if (toggles.partyDecorationEnabled) add(MainCategoryType.PARTY_DECORATION.name to "Party Decor")
+            if (toggles.partyDisposablesEnabled) add(MainCategoryType.PARTY_DISPOSABLES.name to "Disposables")
+        }
+    }
+    val discoverProducts = remember(uiState.products, selectedHomeFilter) {
+        val pool = if (selectedHomeFilter == "ALL") {
+            uiState.products
+        } else {
+            uiState.products.filter {
+                it.category.name.equals(selectedHomeFilter, ignoreCase = true) ||
+                    it.categoryId.equals(selectedHomeFilter, ignoreCase = true)
+            }
+        }
+        pool.filter { it.active }.take(16)
     }
 
     LazyColumn(
@@ -297,60 +319,31 @@ fun HomeScreen(
             }
         }
 
-        // Guest-only Customer Welcome bar (strictly hidden once logged in)
-        if (!uiState.userProfile.isSignedIn) {
+        // 2. Flipkart/Myntra-style Compact Category Quick-Access Strip (Products first, no launch login wall)
+        if (visibleCategories.isNotEmpty()) {
             item {
-                Card(
+                LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                        .testTag("home_welcome_back_role_card"),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = WarmCream),
-                    border = BorderStroke(1.2.dp, GoldenAccent),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        .background(PureWhite)
+                        .testTag("home_quick_category_strip"),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "Welcome to The Spiritual Shop",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = DeepMaroon,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Sign in to manage your orders, Puja bookings, wishlist & live updates.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MutedText
-                            )
-                        }
-                        Button(
-                            onClick = onUserLoginClick,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("home_user_login_button"),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = DeepMaroon),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Icon(Icons.Outlined.Person, contentDescription = null, tint = PureWhite, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Customer Sign In / Sign Up", color = PureWhite, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
+                    items(visibleCategories, key = { "quick_${it.id}" }) { cat ->
+                        HomeCategoryQuickItem(
+                            catalog = cat,
+                            onClick = { onCatalogCategoryClick(cat) }
+                        )
                     }
                 }
+                HorizontalDivider(color = DividerWarm, thickness = 0.7.dp)
             }
         }
 
-        // 2. Promotional Banner Carousel
+        // 3. Sleek Promotional Banner Carousel
         item {
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             if (banners.isNotEmpty()) {
                 HorizontalPager(
                     state = bannerPagerState,
@@ -362,12 +355,12 @@ fun HomeScreen(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(198.dp)
+                            .height(168.dp)
                             .clickable { onCategoryClick(banner.targetCategory) }
                             .testTag("promo_banner_${banner.id}"),
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(18.dp),
                         border = BorderStroke(1.dp, GoldenBorder),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Box(modifier = Modifier.fillMaxSize()) {
                             CatalogImage(
@@ -411,7 +404,7 @@ fun HomeScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(18.dp),
+                                .padding(14.dp),
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
                             Surface(
@@ -423,29 +416,31 @@ fun HomeScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = PureWhite,
                                     fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    letterSpacing = 0.6.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                 )
                             }
 
-                            Column(modifier = Modifier.fillMaxWidth(0.78f)) {
+                            Column(modifier = Modifier.fillMaxWidth(0.80f)) {
                                 Text(
                                     text = banner.title,
-                                    style = MaterialTheme.typography.headlineMedium,
+                                    style = MaterialTheme.typography.titleLarge,
                                     color = PureWhite,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = banner.subtitle,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = IvoryWhite.copy(alpha = 0.92f),
-                                    maxLines = 2,
+                                    maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(modifier = Modifier.height(10.dp))
+                                Spacer(modifier = Modifier.height(8.dp))
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     color = IvoryWhite
                                 ) {
                                     Text(
@@ -453,7 +448,7 @@ fun HomeScreen(
                                         style = MaterialTheme.typography.labelMedium,
                                         color = DeepMaroon,
                                         fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                     )
                                 }
                             }
@@ -485,9 +480,135 @@ fun HomeScreen(
             }
         }
 
-        // 3. All 6 Main Shopping & Service Categories
+        // 4. Sacred Bestsellers (Immediately visible above the fold like Flipkart/Amazon/Myntra)
+        item {
+            Spacer(modifier = Modifier.height(16.dp))
+            SectionHeader(
+                title = "Sacred Bestsellers",
+                subtitle = "Handcrafted brass, Rudraksha & festive hampers",
+                actionText = "View All",
+                onActionClick = onViewAllProducts
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.testTag("home_bestsellers_row")
+            ) {
+                items(bestsellers, key = { it.id }) { product ->
+                    ProductGridCard(
+                        product = product,
+                        isWishlisted = product.id in uiState.wishlistIds,
+                        onProductClick = { onProductClick(product.id) },
+                        onWishlistToggle = { onToggleWishlist(product.id) },
+                        onQuickAddCart = { onAddToCart(product) },
+                        modifier = Modifier.width(166.dp)
+                    )
+                }
+            }
+        }
+
+        // 5. Explore All Products (Flipkart / Myntra / Amazon 2-Column Storefront Grid)
         item {
             Spacer(modifier = Modifier.height(22.dp))
+            SectionHeader(
+                title = "Explore Products",
+                subtitle = "Browse freely & add to cart — sign in only at checkout",
+                actionText = "See All",
+                onActionClick = onViewAllProducts
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.testTag("home_explore_filter_row")
+            ) {
+                items(homeFilterOptions, key = { it.first }) { (key, label) ->
+                    FilterChip(
+                        selected = selectedHomeFilter == key,
+                        onClick = { selectedHomeFilter = key },
+                        label = {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selectedHomeFilter == key) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = DeepMaroon,
+                            selectedLabelColor = PureWhite,
+                            containerColor = PureWhite,
+                            labelColor = DarkText
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selectedHomeFilter == key,
+                            borderColor = GoldenBorder,
+                            selectedBorderColor = DeepMaroon
+                        ),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("home_filter_chip_$key")
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+
+        if (discoverProducts.isNotEmpty()) {
+            items(
+                items = discoverProducts.chunked(2),
+                key = { pair -> "grid_${pair.joinToString("_") { it.id }}" }
+            ) { pair ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    pair.forEach { product ->
+                        ProductGridCard(
+                            product = product,
+                            isWishlisted = product.id in uiState.wishlistIds,
+                            onProductClick = { onProductClick(product.id) },
+                            onWishlistToggle = { onToggleWishlist(product.id) },
+                            onQuickAddCart = { onAddToCart(product) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (pair.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        item {
+            OutlinedButton(
+                onClick = onViewAllProducts,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .height(48.dp)
+                    .testTag("home_view_all_products_button"),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, DeepMaroon)
+            ) {
+                Text(
+                    text = "View All Products",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = DeepMaroon,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        // 6. All Main Shopping & Service Categories
+        item {
+            Spacer(modifier = Modifier.height(18.dp))
             SectionHeader(
                 title = "Shop & Book by Category",
                 subtitle = "Sacred products, Pandits, Pujas & Vedic guidance"
@@ -514,34 +635,6 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.weight(1f))
                         }
                     }
-                }
-            }
-        }
-
-        // 4. Bestselling Spiritual Products
-        item {
-            Spacer(modifier = Modifier.height(26.dp))
-            SectionHeader(
-                title = "Sacred Bestsellers",
-                subtitle = "Handcrafted brass, Rudraksha & festive hampers",
-                actionText = "View All",
-                onActionClick = onViewAllProducts
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(bestsellers, key = { it.id }) { product ->
-                    ProductGridCard(
-                        product = product,
-                        isWishlisted = product.id in uiState.wishlistIds,
-                        onProductClick = { onProductClick(product.id) },
-                        onWishlistToggle = { onToggleWishlist(product.id) },
-                        onQuickAddCart = { onAddToCart(product) },
-                        modifier = Modifier.width(172.dp)
-                    )
                 }
             }
         }
@@ -733,6 +826,51 @@ fun HomeScreen(
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
+    }
+}
+
+@Composable
+private fun HomeCategoryQuickItem(
+    catalog: CategoryCatalog,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .width(72.dp)
+            .clickable(onClick = onClick)
+            .padding(vertical = 2.dp)
+            .testTag("home_quick_category_${catalog.id}"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Surface(
+            modifier = Modifier.size(58.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = WarmCream,
+            border = BorderStroke(1.dp, GoldenBorder),
+            shadowElevation = 1.dp
+        ) {
+            CatalogImage(
+                imageUrl = catalog.imageUrl,
+                fallbackRes = catalog.imageRes,
+                contentDescription = catalog.displayTitle,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(3.dp)
+                    .clip(RoundedCornerShape(13.dp))
+            )
+        }
+        Text(
+            text = catalog.displayTitle,
+            style = MaterialTheme.typography.labelSmall,
+            color = DarkText,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            lineHeight = 13.sp,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

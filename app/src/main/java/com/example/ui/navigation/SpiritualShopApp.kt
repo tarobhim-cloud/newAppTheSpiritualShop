@@ -47,7 +47,6 @@ import com.example.data.model.MainCategoryType
 import com.example.notifications.LocalNotificationHelper
 import com.example.notifications.NotificationLaunchPayload
 import com.example.ui.components.BookingConfirmationScreen
-import com.example.ui.panditapp.PanditJiStandaloneApp
 import com.example.ui.screens.*
 import com.example.ui.theme.*
 import com.example.viewmodel.AppViewModel
@@ -96,7 +95,6 @@ object Routes {
     const val NOTIFICATIONS = "notifications"
     const val INFO_PAGE = "info_page/{type}"
     const val SELLER_ADMIN = "seller_admin"
-    const val PANDIT_PORTAL = "pandit_portal?register={register}"
 
     fun products(category: String = "all", subcategory: String? = null): String =
         "products/${Uri.encode(category)}/${Uri.encode(subcategory ?: "all")}"
@@ -109,7 +107,6 @@ object Routes {
     fun panditDetail(id: String) = "pandit_detail/$id"
     fun panditBooking(id: String) = "pandit_booking/$id"
     fun signIn(role: String = "") = "sign_in?role=${Uri.encode(role)}"
-    fun panditPortal(register: Boolean = false) = "pandit_portal?register=$register"
     fun pujaDetail(id: String) = "puja_detail/$id"
     fun pujaBooking(id: String) = "puja_booking/$id"
     fun consultancyDetail(id: String) = "consultancy_detail/$id"
@@ -407,6 +404,34 @@ fun SpiritualShopApp(
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    var pendingRouteAfterAuth by remember { mutableStateOf<String?>(null) }
+    var popBackAfterAuth by remember { mutableStateOf(false) }
+
+    val finishAuthNavigation: () -> Unit = {
+        val target = pendingRouteAfterAuth
+        val shouldPopBack = popBackAfterAuth
+        pendingRouteAfterAuth = null
+        popBackAfterAuth = false
+        when {
+            shouldPopBack -> {
+                if (!navController.popBackStack(Routes.SIGN_IN, inclusive = true)) {
+                    navController.navigate(Routes.HOME) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            }
+            !target.isNullOrBlank() -> {
+                navController.navigate(target) {
+                    popUpTo(Routes.SIGN_IN) { inclusive = true }
+                }
+            }
+            else -> {
+                navController.navigate(Routes.HOME) {
+                    popUpTo(0) { inclusive = true }
+                }
+            }
+        }
+    }
 
     LaunchedEffect(uiState.syncError, uiState.userMessage) {
         val errorMsg = uiState.syncError
@@ -548,12 +573,7 @@ fun SpiritualShopApp(
                 composable(Routes.SPLASH) {
                     SplashScreen(
                         onFinish = {
-                            val nextRoute = when {
-                                uiState.userProfile.isSignedIn -> Routes.HOME
-                                uiState.hasCompletedOnboarding -> Routes.signIn()
-                                else -> Routes.ONBOARDING
-                            }
-                            navController.navigate(nextRoute) {
+                            navController.navigate(Routes.HOME) {
                                 popUpTo(Routes.SPLASH) { inclusive = true }
                             }
                         }
@@ -565,44 +585,44 @@ fun SpiritualShopApp(
                     OnboardingScreen(
                         onFinished = {
                             viewModel.completeOnboarding()
-                            navController.navigate(Routes.signIn()) {
+                            navController.navigate(Routes.HOME) {
                                 popUpTo(Routes.ONBOARDING) { inclusive = true }
                             }
                         }
                     )
                 }
 
-                // FIREBASE AUTHENTICATION (WELCOME BACK: USER LOGIN | PANDIT JI LOGIN)
+                // FIREBASE AUTHENTICATION (CUSTOMER ONLY — opens at purchase/booking or Account sign-in)
                 composable(
                     route = Routes.SIGN_IN,
                     arguments = listOf(navArgument("role") {
                         type = NavType.StringType
                         defaultValue = ""
                     })
-                ) { backStack ->
-                    val role = backStack.arguments?.getString("role").orEmpty()
+                ) {
                     SignInScreen(
                         isLoading = uiState.isAuthLoading,
                         serverError = uiState.authError,
-                        initialRole = role,
                         onClearError = { viewModel.clearAuthError() },
                         onSignIn = { email, password ->
                             viewModel.signIn(email, password) {
-                                navController.navigate(Routes.HOME) {
-                                    popUpTo(0) { inclusive = true }
-                                }
+                                finishAuthNavigation()
                             }
                         },
                         onNavigateToSignUp = { navController.navigate(Routes.SIGN_UP) },
                         onNavigateToForgotPassword = { navController.navigate(Routes.FORGOT_PASSWORD) },
                         onContinueGuest = {
+                            pendingRouteAfterAuth = null
+                            popBackAfterAuth = false
                             viewModel.continueAsGuest()
-                            navController.navigate(Routes.HOME) {
-                                popUpTo(0) { inclusive = true }
+                            if (navController.previousBackStackEntry != null) {
+                                navController.popBackStack()
+                            } else {
+                                navController.navigate(Routes.HOME) {
+                                    popUpTo(0) { inclusive = true }
+                                }
                             }
-                        },
-                        onOpenPanditLogin = { navController.navigate(Routes.panditPortal(false)) },
-                        onOpenPanditRegister = { navController.navigate(Routes.panditPortal(true)) }
+                        }
                     )
                 }
 
@@ -613,9 +633,7 @@ fun SpiritualShopApp(
                         onClearError = { viewModel.clearAuthError() },
                         onSignUp = { name, mobile, email, password ->
                             viewModel.signUp(name, mobile, email, password) {
-                                navController.navigate(Routes.HOME) {
-                                    popUpTo(0) { inclusive = true }
-                                }
+                                finishAuthNavigation()
                             }
                         },
                         onNavigateToSignIn = { navController.popBackStack() }
@@ -654,7 +672,11 @@ fun SpiritualShopApp(
                         onPujaServiceClick = { navController.navigate(Routes.pujaDetail(it)) },
                         onConsultancyClick = { navController.navigate(Routes.consultancyDetail(it)) },
                         onViewAllProducts = { navController.navigate(Routes.products("all")) },
-                        onUserLoginClick = { navController.navigate(Routes.signIn("user")) }
+                        onUserLoginClick = {
+                            pendingRouteAfterAuth = null
+                            popBackAfterAuth = false
+                            navController.navigate(Routes.signIn("user"))
+                        }
                     )
                 }
 
@@ -738,10 +760,16 @@ fun SpiritualShopApp(
                         onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
                         onOpenInfoPage = { type -> navController.navigate(Routes.infoPage(type)) },
                         onOpenSellerAdmin = { navController.navigate(Routes.SELLER_ADMIN) },
-                        onSignIn = { navController.navigate(Routes.signIn("user")) },
+                        onSignIn = {
+                            pendingRouteAfterAuth = null
+                            popBackAfterAuth = false
+                            navController.navigate(Routes.signIn("user"))
+                        },
                         onLogout = {
+                            pendingRouteAfterAuth = null
+                            popBackAfterAuth = false
                             viewModel.logout {
-                                navController.navigate(Routes.signIn()) {
+                                navController.navigate(Routes.HOME) {
                                     popUpTo(0) { inclusive = true }
                                 }
                             }
@@ -802,7 +830,13 @@ fun SpiritualShopApp(
                         onAddToCart = { viewModel.addToCart(it) },
                         onBuyNow = { p ->
                             if (viewModel.startBuyNow(p)) {
-                                navController.navigate(Routes.addresses(checkoutMode = true))
+                                if (uiState.userProfile.isSignedIn) {
+                                    navController.navigate(Routes.addresses(checkoutMode = true))
+                                } else {
+                                    pendingRouteAfterAuth = Routes.addresses(checkoutMode = true)
+                                    popBackAfterAuth = false
+                                    navController.navigate(Routes.signIn("user"))
+                                }
                             }
                         }
                     )
@@ -820,7 +854,13 @@ fun SpiritualShopApp(
                         onMoveSavedToCart = { viewModel.addToCart(it) },
                         onProceedToCheckout = {
                             viewModel.clearBuyNow()
-                            navController.navigate(Routes.addresses(checkoutMode = true))
+                            if (uiState.userProfile.isSignedIn) {
+                                navController.navigate(Routes.addresses(checkoutMode = true))
+                            } else {
+                                pendingRouteAfterAuth = Routes.addresses(checkoutMode = true)
+                                popBackAfterAuth = false
+                                navController.navigate(Routes.signIn("user"))
+                            }
                         },
                         onExploreProducts = { navController.navigate(Routes.products("all")) }
                     )
@@ -920,26 +960,19 @@ fun SpiritualShopApp(
                         userProfile = uiState.userProfile,
                         onBack = { navController.popBackStack() },
                         onSubmitBooking = { p, name, mobile, email, pujaType, date, time, city, st, pin, addr, part, lang, req, locPref, samagri ->
-                            viewModel.submitPanditBooking(p, name, mobile, email, pujaType, date, time, city, st, pin, addr, part, lang, req, locPref, samagri) {
-                                navController.navigate(Routes.BOOKING_CONFIRMATION) {
-                                    popUpTo(Routes.HOME) { inclusive = false }
+                            if (!uiState.userProfile.isSignedIn) {
+                                pendingRouteAfterAuth = null
+                                popBackAfterAuth = true
+                                navController.navigate(Routes.signIn("user"))
+                            } else {
+                                viewModel.submitPanditBooking(p, name, mobile, email, pujaType, date, time, city, st, pin, addr, part, lang, req, locPref, samagri) {
+                                    navController.navigate(Routes.BOOKING_CONFIRMATION) {
+                                        popUpTo(Routes.HOME) { inclusive = false }
+                                    }
                                 }
                             }
                         }
                     )
-                }
-
-                // Pandit Ji partner portal is now a dedicated standalone APK (com.thespiritualshop.panditji).
-                composable(
-                    route = Routes.PANDIT_PORTAL,
-                    arguments = listOf(navArgument("register") {
-                        type = NavType.BoolType
-                        defaultValue = false
-                    })
-                ) {
-                    LaunchedEffect(Unit) {
-                        navigateToTab(Routes.PANDITS)
-                    }
                 }
 
                 // PUJA & KATHA
@@ -978,9 +1011,15 @@ fun SpiritualShopApp(
                         userProfile = uiState.userProfile,
                         onBack = { navController.popBackStack() },
                         onSubmitBooking = { s, name, mobile, email, date, time, city, st, pin, addr, part, instr, samagri ->
-                            viewModel.submitPujaBooking(s, name, mobile, email, date, time, city, st, pin, addr, part, instr, samagri) {
-                                navController.navigate(Routes.BOOKING_CONFIRMATION) {
-                                    popUpTo(Routes.HOME) { inclusive = false }
+                            if (!uiState.userProfile.isSignedIn) {
+                                pendingRouteAfterAuth = null
+                                popBackAfterAuth = true
+                                navController.navigate(Routes.signIn("user"))
+                            } else {
+                                viewModel.submitPujaBooking(s, name, mobile, email, date, time, city, st, pin, addr, part, instr, samagri) {
+                                    navController.navigate(Routes.BOOKING_CONFIRMATION) {
+                                        popUpTo(Routes.HOME) { inclusive = false }
+                                    }
                                 }
                             }
                         }
@@ -1019,9 +1058,15 @@ fun SpiritualShopApp(
                         userProfile = uiState.userProfile,
                         onBack = { navController.popBackStack() },
                         onSubmitBooking = { s, name, mobile, email, dob, timeBirth, place, mode, date, time, info ->
-                            viewModel.submitConsultancyBooking(s, name, mobile, email, dob, timeBirth, place, mode, date, time, info) {
-                                navController.navigate(Routes.BOOKING_CONFIRMATION) {
-                                    popUpTo(Routes.HOME) { inclusive = false }
+                            if (!uiState.userProfile.isSignedIn) {
+                                pendingRouteAfterAuth = null
+                                popBackAfterAuth = true
+                                navController.navigate(Routes.signIn("user"))
+                            } else {
+                                viewModel.submitConsultancyBooking(s, name, mobile, email, dob, timeBirth, place, mode, date, time, info) {
+                                    navController.navigate(Routes.BOOKING_CONFIRMATION) {
+                                        popUpTo(Routes.HOME) { inclusive = false }
+                                    }
                                 }
                             }
                         }

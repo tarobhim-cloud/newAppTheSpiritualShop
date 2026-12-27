@@ -410,7 +410,7 @@ service cloud.firestore {
            (existing().verificationStatus == 'APPROVED' &&
             incoming().verificationStatus == 'APPROVED' &&
             incoming().bankVerified == existing().bankVerified &&
-            (!('livePanditId' in incoming()) || incoming().livePanditId == existing().livePanditId) &&
+            (!('livePanditId' in incoming()) || (('livePanditId' in existing()) && incoming().livePanditId == existing().livePanditId)) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'isLiveOnline', 'currentLocation', 'city', 'state',
               'availableFromTime', 'availableToTime', 'availabilityTimeFrame',
@@ -423,7 +423,7 @@ service cloud.firestore {
             incoming().verificationStatus == 'APPROVED' &&
             incoming().bankVerified == false &&
             (!('upiVerified' in incoming()) || incoming().upiVerified == false) &&
-            (!('livePanditId' in incoming()) || incoming().livePanditId == existing().livePanditId) &&
+            (!('livePanditId' in incoming()) || (('livePanditId' in existing()) && incoming().livePanditId == existing().livePanditId)) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'bankAccountHolderName', 'bankName', 'bankAccountNumber', 'bankIfscCode',
               'upiId', 'upiLink', 'bankVerified', 'upiVerified',

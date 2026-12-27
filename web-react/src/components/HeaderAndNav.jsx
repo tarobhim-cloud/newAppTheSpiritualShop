@@ -6,6 +6,7 @@ import {
   Grid,
   Heart,
   Home,
+  Package,
   Search,
   ShoppingCart,
   Sparkles,
@@ -79,10 +80,10 @@ export function Header({
               </div>
             </button>
 
-            {/* Desktop Search Bar */}
+            {/* Desktop Search Bar (Amazon / Flipkart style) */}
             {featureToggles.searchEnabled && (
               <div className="header-search-desktop">
-                <div className="search-box">
+                <div className="search-box search-box-pro">
                   <span className="search-icon-left">
                     <Search size={18} />
                   </span>
@@ -96,19 +97,27 @@ export function Header({
                       }
                     }}
                     onKeyDown={handleSearchKey}
-                    placeholder="Search puja samagri, idols, balloons, pandits, mantras..."
+                    placeholder="Search puja samagri, idols, Rudraksha, party decor, pandits..."
                     aria-label="Search store"
                   />
                   {searchQuery && (
                     <button
                       type="button"
-                      className="search-clear-btn"
+                      className="search-clear-btn search-clear-pro"
                       onClick={() => onSearchChange("")}
                       aria-label="Clear search"
                     >
                       <X size={16} />
                     </button>
                   )}
+                  <button
+                    type="button"
+                    className="search-submit-btn"
+                    onClick={() => onNavigate("shop")}
+                    aria-label="Search"
+                  >
+                    <Search size={17} />
+                  </button>
                 </div>
               </div>
             )}
@@ -145,15 +154,26 @@ export function Header({
                 </button>
               )}
 
+              <button
+                type="button"
+                className="icon-action-btn desktop-only-action"
+                onClick={() => (user ? onNavigate("account") : onOpenAuth("signin"))}
+                aria-label="Orders & Bookings"
+                title="Orders & Bookings"
+              >
+                <Package size={20} />
+                <span className="action-label-desktop">Orders</span>
+              </button>
+
               {featureToggles.cartEnabled && (
                 <button
                   type="button"
-                  className="icon-action-btn"
+                  className="icon-action-btn cart-pill-action"
                   onClick={onOpenCart}
                   aria-label="Shopping Cart"
                   title="Cart"
                 >
-                  <ShoppingCart size={21} />
+                  <ShoppingCart size={20} />
                   <span className="action-label-desktop">Cart</span>
                   {totalCartCount > 0 && <span className="badge-pill">{totalCartCount}</span>}
                 </button>
@@ -166,7 +186,7 @@ export function Header({
                 aria-label="My Account"
                 title={user ? user.displayName || user.email : "Sign In"}
               >
-                <User size={21} />
+                <User size={20} />
                 <span className="action-label-desktop">
                   {user ? (user.displayName || "Account").split(" ")[0] : "Login"}
                 </span>

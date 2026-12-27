@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { StoreProvider } from "./context/StoreContext";
+import { StoreProvider, useStore } from "./context/StoreContext";
 import { AudioProvider, useAudio } from "./context/AudioContext";
 import { Header, MobileBottomNav } from "./components/HeaderAndNav";
 import { DesktopFooter, MantraMiniPlayer, ToastRoot } from "./components/MiniPlayerAndFooter";
@@ -22,6 +22,7 @@ import AccountPage from "./pages/AccountPage";
 
 function AppShell() {
   const { audioState } = useAudio();
+  const { addToCart } = useStore();
   const [activeTab, setActiveTab] = useState("home");
   const [shopCategory, setShopCategory] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -31,6 +32,14 @@ function AppShell() {
   const [cartOpen, setCartOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [bookingModal, setBookingModal] = useState(null); // null | { kind, item }
+
+  const handleBuyNow = useCallback(
+    (product) => {
+      addToCart(product);
+      setCartOpen(true);
+    },
+    [addToCart]
+  );
 
   const navigate = useCallback((tab, category) => {
     setActiveTab(tab);
@@ -61,8 +70,8 @@ function AppShell() {
           <HomePage
             onNavigate={navigate}
             onOpenProduct={setSelectedProduct}
-            onOpenAuth={(mode) => setAuthModal(mode || "signin")}
             onOpenBooking={setBookingModal}
+            onBuyNow={handleBuyNow}
           />
         )}
 
@@ -74,6 +83,7 @@ function AppShell() {
             onSearchChange={setSearchQuery}
             onOpenProduct={setSelectedProduct}
             onOpenBooking={setBookingModal}
+            onBuyNow={handleBuyNow}
           />
         )}
 
@@ -99,7 +109,11 @@ function AppShell() {
       <MobileBottomNav activeTab={activeTab} onNavigate={navigate} />
 
       {selectedProduct && (
-        <ProductDetailModal product={selectedProduct} onClose={() => setSelectedProduct(null)} />
+        <ProductDetailModal
+          product={selectedProduct}
+          onClose={() => setSelectedProduct(null)}
+          onBuyNow={handleBuyNow}
+        />
       )}
 
       {authModal && (

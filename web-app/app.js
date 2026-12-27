@@ -1959,36 +1959,7 @@
     const partyDisposableProducts = state.products.filter((p) => p.category === "PARTY_DISPOSABLES");
 
     return el("div", {},
-      // Guest-only Welcome Back dual-role access card (strictly hidden once logged in)
-      !state.user
-        ? el("section", {
-            style: {
-              background: "var(--cream)", border: "1.5px solid var(--gold-border)", borderRadius: "18px",
-              padding: "16px 20px", marginBottom: "18px", display: "flex", alignItems: "center",
-              justifyContent: "space-between", gap: "14px", flexWrap: "wrap"
-            }
-          },
-            el("div", {},
-              el("div", { className: "serif", style: { fontWeight: "800", fontSize: "20px", color: "var(--maroon)" } }, "Welcome Back"),
-              el("div", { style: { fontSize: "13px", color: "var(--muted)" } }, "Choose User Login or Pandit Ji Login to Sign In / Sign Up")
-            ),
-            el("div", { style: { display: "flex", gap: "10px", flexWrap: "wrap" } },
-              el("button", {
-                className: "btn btn-primary",
-                onclick: () => openAuthModal("signin")
-              }, "👤 User Login"),
-              el("button", {
-                className: "btn btn-saffron",
-                onclick: () => {
-                  state.showPanditRegForm = false;
-                  state.activePage = "pandit_portal";
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                  render();
-                }
-              }, "🙏 Pandit Ji Login")
-            )
-          )
-        : null,
+      // Direct-to-storefront (no login wall; customer signs in only at checkout)
 
       // Hero Banner Carousel
       el("section", { className: "hero-carousel" },

@@ -1,5 +1,5 @@
 import React from "react";
-import { ChevronRight, Heart, ShoppingCart, Star, Verified } from "lucide-react";
+import { ChevronRight, Heart, ShieldCheck, ShoppingCart, Star, Verified, Zap } from "lucide-react";
 import {
   discountPercent,
   formatInr,
@@ -61,10 +61,19 @@ export function CategoryCard({ category, onClick }) {
   );
 }
 
-export function ProductCard({ product, isWishlisted, onOpen, onToggleWishlist, onAddToCart }) {
+export function ProductCard({
+  product,
+  isWishlisted,
+  onOpen,
+  onToggleWishlist,
+  onAddToCart,
+  onBuyNow,
+}) {
   const imgSrc = getProductImage(product);
   const disc = discountPercent(product.price, product.mrp);
+  const savings = Math.max(0, Number(product.mrp || 0) - Number(product.price || 0));
   const outOfStock = product.inStock === false;
+  const isAssured = Number(product.rating || 4.8) >= 4.6;
 
   return (
     <article className="product-card">
@@ -93,26 +102,51 @@ export function ProductCard({ product, isWishlisted, onOpen, onToggleWishlist, o
       </div>
 
       <div className="product-body">
-        <div className="product-brand">{product.brand || "The Spiritual Shop"}</div>
+        <div className="product-meta-top">
+          <div className="product-brand">{product.brand || "The Spiritual Shop"}</div>
+          {isAssured && (
+            <span className="product-assured" title="Verified Purity">
+              <ShieldCheck size={11} />
+              <span>Assured</span>
+            </span>
+          )}
+        </div>
         <h3 className="product-name" onClick={() => onOpen(product)}>
           {product.name}
         </h3>
-        <RatingPill rating={product.rating || 4.8} reviewCount={product.reviewCount} />
+        <div className="product-rating-line">
+          <RatingPill rating={product.rating || 4.8} reviewCount={product.reviewCount} />
+          {savings >= 20 && <span className="product-savings">Save {formatInr(savings)}</span>}
+        </div>
         <div className="price-row">
           <span className="price-now">{formatInr(product.price)}</span>
           {Number(product.mrp) > Number(product.price) && (
             <span className="price-mrp">{formatInr(product.mrp)}</span>
           )}
         </div>
-        <button
-          type="button"
-          className="btn btn-primary btn-sm btn-full mt-2"
-          disabled={outOfStock}
-          onClick={() => onAddToCart(product)}
-        >
-          <ShoppingCart size={14} />
-          <span>{outOfStock ? "Out of Stock" : "Add to Cart"}</span>
-        </button>
+        <div className="product-card-actions mt-2">
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            style={{ flex: 1 }}
+            disabled={outOfStock}
+            onClick={() => onAddToCart(product)}
+          >
+            <ShoppingCart size={13} />
+            <span>{outOfStock ? "Out of Stock" : "Add"}</span>
+          </button>
+          {onBuyNow && !outOfStock && (
+            <button
+              type="button"
+              className="btn btn-saffron btn-sm"
+              style={{ flex: 1 }}
+              onClick={() => onBuyNow(product)}
+            >
+              <Zap size={13} />
+              <span>Buy</span>
+            </button>
+          )}
+        </div>
       </div>
     </article>
   );

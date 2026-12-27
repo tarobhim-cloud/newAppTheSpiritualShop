@@ -32,14 +32,11 @@ import com.example.ui.theme.*
 fun SignInScreen(
     isLoading: Boolean,
     serverError: String?,
-    initialRole: String = "",
     onClearError: () -> Unit,
     onSignIn: (email: String, password: String) -> Unit,
     onNavigateToSignUp: () -> Unit,
     onNavigateToForgotPassword: () -> Unit,
-    onContinueGuest: () -> Unit,
-    onOpenPanditLogin: () -> Unit = {},
-    onOpenPanditRegister: () -> Unit = {}
+    onContinueGuest: () -> Unit
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }

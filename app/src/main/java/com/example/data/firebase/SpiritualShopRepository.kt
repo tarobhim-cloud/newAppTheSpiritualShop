@@ -1362,7 +1362,7 @@ class SpiritualShopRepository @JvmOverloads constructor(
                     notificationsCol(targetPanditUid).document(notifId).set(
                         mapOf(
                             "title" to "New Puja Request: ${booking.pujaType.take(40)}",
-                            "message" to "${booking.customerName} booked ${booking.pujaType} on ${booking.preferredDate} at ${booking.preferredTime} (${booking.city}). Samagri: ${booking.samagriOption.label}. Open Pandit Portal to verify & confirm.",
+                            "message" to "${booking.customerName} booked ${booking.pujaType} on ${booking.preferredDate} at ${booking.preferredTime} (${booking.city}). Samagri: ${booking.samagriOption.label}. Open Pandit Ji Partner App to verify & confirm.",
                             "category" to "Pandit Booking",
                             "bookingId" to docId,
                             "readFlag" to false,

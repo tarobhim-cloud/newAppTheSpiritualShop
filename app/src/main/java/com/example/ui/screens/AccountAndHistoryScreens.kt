@@ -63,7 +63,6 @@ fun AccountScreen(
     onOpenNotifications: () -> Unit,
     onOpenInfoPage: (String) -> Unit,
     onOpenSellerAdmin: () -> Unit = {},
-    onOpenPanditPortal: (register: Boolean) -> Unit = {},
     onSignIn: () -> Unit,
     onLogout: () -> Unit
 ) {

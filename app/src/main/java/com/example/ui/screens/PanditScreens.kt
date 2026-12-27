@@ -42,8 +42,7 @@ fun PanditListingScreen(
     onBack: (() -> Unit)? = null,
     onCartClick: () -> Unit,
     onViewProfile: (String) -> Unit,
-    onBookNow: (String) -> Unit,
-    onOpenPanditPortal: (register: Boolean) -> Unit = {}
+    onBookNow: (String) -> Unit
 ) {
     var selectedCity by remember { mutableStateOf<String?>(null) }
     var selectedState by remember { mutableStateOf<String?>(null) }

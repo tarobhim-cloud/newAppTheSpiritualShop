@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">The Spiritual Shop</string>
-    <string name="pandit_app_name">The Spiritual Shop, Pandit Ji</string>
     <string name="app_tagline">पूजन सामग्री, Spiritual Gifts &amp; Expert Consultancy</string>
     <string name="search_placeholder">Search Puja Products, Pandit Ji, Services…</string>
     <string name="nav_home">Home</string>

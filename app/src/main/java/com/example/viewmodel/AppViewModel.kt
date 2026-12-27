@@ -106,6 +106,8 @@ class AppViewModel @JvmOverloads constructor(
     private val catalogListenerJobs = mutableListOf<Job>()
     private var activeUid: String? = null
     private var latestRawCart: List<Pair<String, Int>> = emptyList()
+    private var clearLocalStateOnSignOut: Boolean = false
+    private var pendingGuestWishlistMerge: Set<String> = emptySet()
     private var rawLiveProducts: List<Product> = emptyList()
     private var rawLiveBanners: List<PromoBanner> = emptyList()
     private var rawLiveCategories: List<CategoryCatalog> = emptyList()
@@ -334,8 +336,12 @@ class AppViewModel @JvmOverloads constructor(
                 val uid = user?.uid
                 if (uid != null && uid.isNotBlank()) {
                     if (activeUid != uid) {
+                        val guestCartSnapshot = _uiState.value.cartItems.map { it.product.id to it.quantity }
+                        val guestWishlistSnapshot = _uiState.value.wishlistIds
                         stopListeners()
                         activeUid = uid
+                        clearLocalStateOnSignOut = false
+                        pendingGuestWishlistMerge = guestWishlistSnapshot
                         _uiState.update { state ->
                             state.copy(
                                 isAuthReady = true,
@@ -355,19 +361,33 @@ class AppViewModel @JvmOverloads constructor(
                         }
                         startPublicCatalogListeners()
                         startUserSyncListeners(uid)
+                        if (guestCartSnapshot.isNotEmpty()) {
+                            latestRawCart = guestCartSnapshot
+                            viewModelScope.launch {
+                                guestCartSnapshot.forEach { (productId, qty) ->
+                                    repository.upsertCartItem(productId, qty)
+                                }
+                            }
+                        }
                     }
                 } else {
+                    val shouldClearLocal = clearLocalStateOnSignOut
+                    clearLocalStateOnSignOut = false
                     stopListeners()
                     activeUid = null
+                    pendingGuestWishlistMerge = emptySet()
+                    if (shouldClearLocal) {
+                        latestRawCart = emptyList()
+                    }
                     _uiState.update { state ->
                         state.copy(
                             isAuthReady = true,
                             currentUid = null,
                             userProfile = UserProfile(isSignedIn = false),
-                            wishlistIds = emptySet(),
-                            cartItems = emptyList(),
-                            savedForLater = emptyList(),
-                            buyNowItem = null,
+                            wishlistIds = if (shouldClearLocal) emptySet() else state.wishlistIds,
+                            cartItems = if (shouldClearLocal) emptyList() else state.cartItems,
+                            savedForLater = if (shouldClearLocal) emptyList() else state.savedForLater,
+                            buyNowItem = if (shouldClearLocal) null else state.buyNowItem,
                             addresses = emptyList(),
                             selectedAddressId = "",
                             orders = emptyList(),
@@ -393,12 +413,24 @@ class AppViewModel @JvmOverloads constructor(
     private fun startUserSyncListeners(uid: String) {
         launchFirestoreStream({ repository.observeUserDocument(uid) }) { syncedDoc ->
             if (syncedDoc != null) {
+                val pendingWishlist = pendingGuestWishlistMerge
+                pendingGuestWishlistMerge = emptySet()
+                val mergedWishlist = if (pendingWishlist.isNotEmpty()) {
+                    syncedDoc.wishlistIds + pendingWishlist
+                } else {
+                    syncedDoc.wishlistIds
+                }
                 _uiState.update { state ->
                     state.copy(
                         userProfile = syncedDoc.profile,
-                        wishlistIds = syncedDoc.wishlistIds,
+                        wishlistIds = mergedWishlist,
                         recentSearches = syncedDoc.recentSearches
                     )
+                }
+                if (pendingWishlist.isNotEmpty() && mergedWishlist != syncedDoc.wishlistIds) {
+                    viewModelScope.launch {
+                        repository.updateWishlist(mergedWishlist)
+                    }
                 }
             }
         }
@@ -649,6 +681,9 @@ class AppViewModel @JvmOverloads constructor(
     fun logout(onComplete: () -> Unit = {}) {
         viewModelScope.launch {
             withContext(NonCancellable) {
+                clearLocalStateOnSignOut = true
+                pendingGuestWishlistMerge = emptySet()
+                latestRawCart = emptyList()
                 stopListeners()
                 activeUid = null
                 repository.signOut()
@@ -702,16 +737,22 @@ class AppViewModel @JvmOverloads constructor(
 
     // ==================== WISHLIST ====================
 
+    private fun isSignedInSession(): Boolean =
+        _uiState.value.userProfile.isSignedIn && activeUid != null
+
     fun toggleWishlist(productId: String) {
         if (!_uiState.value.featureToggles.wishlistEnabled) {
             _uiState.update { it.copy(syncError = _uiState.value.featureToggles.unavailableMessage) }
             return
         }
-        if (!requireSignedInOrNotify("save wishlist items")) return
         val nextSet = if (productId in _uiState.value.wishlistIds) {
             _uiState.value.wishlistIds - productId
         } else {
             _uiState.value.wishlistIds + productId
+        }
+        if (!isSignedInSession()) {
+            _uiState.update { it.copy(wishlistIds = nextSet) }
+            return
         }
         viewModelScope.launch {
             repository.updateWishlist(nextSet).onFailure { err ->
@@ -731,9 +772,26 @@ class AppViewModel @JvmOverloads constructor(
             _uiState.update { it.copy(syncError = "This product is currently out of stock.") }
             return
         }
-        if (!requireSignedInOrNotify("add items to your cart")) return
         val existingQty = _uiState.value.cartItems.find { it.product.id == product.id }?.quantity ?: 0
         val nextQty = (existingQty + quantity).coerceIn(1, minOf(10, product.closingStock.coerceAtLeast(1)))
+        if (!isSignedInSession()) {
+            _uiState.update { state ->
+                val updatedCart = if (state.cartItems.any { it.product.id == product.id }) {
+                    state.cartItems.map { item ->
+                        if (item.product.id == product.id) item.copy(product = product, quantity = nextQty) else item
+                    }
+                } else {
+                    state.cartItems + CartItem(product = product, quantity = nextQty)
+                }
+                latestRawCart = updatedCart.map { it.product.id to it.quantity }
+                state.copy(
+                    cartItems = updatedCart,
+                    savedForLater = state.savedForLater.filterNot { it.id == product.id },
+                    userMessage = "Added to cart"
+                )
+            }
+            return
+        }
         _uiState.update { state ->
             state.copy(savedForLater = state.savedForLater.filterNot { it.id == product.id })
         }
@@ -746,9 +804,23 @@ class AppViewModel @JvmOverloads constructor(
     }
 
     fun updateCartQuantity(productId: String, delta: Int) {
-        if (!requireSignedInOrNotify("update your cart")) return
         val current = _uiState.value.cartItems.find { it.product.id == productId } ?: return
         val nextQty = current.quantity + delta
+        if (!isSignedInSession()) {
+            _uiState.update { state ->
+                val updatedCart = if (nextQty <= 0) {
+                    state.cartItems.filterNot { it.product.id == productId }
+                } else {
+                    val maxQty = minOf(10, current.product.closingStock.coerceAtLeast(1))
+                    state.cartItems.map { item ->
+                        if (item.product.id == productId) item.copy(quantity = nextQty.coerceAtMost(maxQty)) else item
+                    }
+                }
+                latestRawCart = updatedCart.map { it.product.id to it.quantity }
+                state.copy(cartItems = updatedCart)
+            }
+            return
+        }
         viewModelScope.launch {
             val result = if (nextQty <= 0) {
                 repository.removeCartItem(productId)
@@ -762,7 +834,14 @@ class AppViewModel @JvmOverloads constructor(
     }
 
     fun removeFromCart(productId: String) {
-        if (!requireSignedInOrNotify("update your cart")) return
+        if (!isSignedInSession()) {
+            _uiState.update { state ->
+                val updatedCart = state.cartItems.filterNot { it.product.id == productId }
+                latestRawCart = updatedCart.map { it.product.id to it.quantity }
+                state.copy(cartItems = updatedCart)
+            }
+            return
+        }
         viewModelScope.launch {
             repository.removeCartItem(productId).onFailure { err ->
                 _uiState.update { it.copy(syncError = friendlyFirestoreError(err)) }
@@ -771,11 +850,23 @@ class AppViewModel @JvmOverloads constructor(
     }
 
     fun saveForLater(product: Product) {
-        if (!requireSignedInOrNotify("save items for later")) return
+        val nextWishlist = _uiState.value.wishlistIds + product.id
+        if (!isSignedInSession()) {
+            _uiState.update { state ->
+                val updatedCart = state.cartItems.filterNot { it.product.id == product.id }
+                latestRawCart = updatedCart.map { it.product.id to it.quantity }
+                state.copy(
+                    cartItems = updatedCart,
+                    savedForLater = state.savedForLater.filterNot { it.id == product.id } + product,
+                    wishlistIds = nextWishlist,
+                    userMessage = "Saved for later"
+                )
+            }
+            return
+        }
         _uiState.update { state ->
             state.copy(savedForLater = state.savedForLater.filterNot { it.id == product.id } + product)
         }
-        val nextWishlist = _uiState.value.wishlistIds + product.id
         viewModelScope.launch {
             repository.removeCartItem(product.id).onFailure { err ->
                 _uiState.update { it.copy(syncError = friendlyFirestoreError(err)) }
@@ -787,10 +878,27 @@ class AppViewModel @JvmOverloads constructor(
     }
 
     fun moveWishlistToCart(product: Product) {
-        if (!requireSignedInOrNotify("move items to cart")) return
         val existingQty = _uiState.value.cartItems.find { it.product.id == product.id }?.quantity ?: 0
         val nextQty = (existingQty + 1).coerceAtMost(10)
         val nextWishlist = _uiState.value.wishlistIds - product.id
+        if (!isSignedInSession()) {
+            _uiState.update { state ->
+                val updatedCart = if (state.cartItems.any { it.product.id == product.id }) {
+                    state.cartItems.map { item ->
+                        if (item.product.id == product.id) item.copy(product = product, quantity = nextQty) else item
+                    }
+                } else {
+                    state.cartItems + CartItem(product = product, quantity = nextQty)
+                }
+                latestRawCart = updatedCart.map { it.product.id to it.quantity }
+                state.copy(
+                    cartItems = updatedCart,
+                    wishlistIds = nextWishlist,
+                    userMessage = "Moved to cart"
+                )
+            }
+            return
+        }
         viewModelScope.launch {
             repository.upsertCartItem(product.id, nextQty).onFailure { err ->
                 _uiState.update { it.copy(syncError = friendlyFirestoreError(err)) }
@@ -802,7 +910,6 @@ class AppViewModel @JvmOverloads constructor(
     }
 
     fun startBuyNow(product: Product): Boolean {
-        if (!requireSignedInOrNotify("buy products")) return false
         _uiState.update { it.copy(buyNowItem = CartItem(product, 1)) }
         return true
     }

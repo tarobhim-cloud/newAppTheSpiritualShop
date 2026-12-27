@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Bell, CheckCircle2, Heart, Minus, Plus, ShoppingCart, Trash2, X } from "lucide-react";
+import { Bell, CheckCircle2, Heart, Minus, Plus, ShoppingCart, Trash2, X, Zap } from "lucide-react";
 import { useStore } from "../context/StoreContext";
 import {
   TIME_SLOTS,
@@ -11,7 +11,7 @@ import {
 import { RatingPill } from "./Cards";
 
 /* ==================== PRODUCT DETAIL MODAL ==================== */
-export function ProductDetailModal({ product, onClose }) {
+export function ProductDetailModal({ product, onClose, onBuyNow }) {
   const { wishlistIds, toggleWishlist, addToCart } = useStore();
   if (!product) return null;
   const isWish = wishlistIds.includes(product.id);
@@ -62,11 +62,11 @@ export function ProductDetailModal({ product, onClose }) {
                   ))}
                 </ul>
               )}
-              <div style={{ display: "flex", gap: 10, marginTop: "auto", paddingTop: 8 }}>
+              <div style={{ display: "flex", gap: 10, marginTop: "auto", paddingTop: 8, flexWrap: "wrap" }}>
                 <button
                   type="button"
-                  className="btn btn-primary"
-                  style={{ flex: 1 }}
+                  className="btn btn-outline"
+                  style={{ flex: 1, minWidth: 120 }}
                   disabled={outOfStock}
                   onClick={() => {
                     addToCart(product);
@@ -76,6 +76,20 @@ export function ProductDetailModal({ product, onClose }) {
                   <ShoppingCart size={16} />
                   <span>{outOfStock ? "Out of Stock" : "Add to Cart"}</span>
                 </button>
+                {onBuyNow && !outOfStock && (
+                  <button
+                    type="button"
+                    className="btn btn-saffron"
+                    style={{ flex: 1, minWidth: 120 }}
+                    onClick={() => {
+                      onBuyNow(product);
+                      onClose();
+                    }}
+                  >
+                    <Zap size={16} />
+                    <span>Buy Now</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-outline"
@@ -346,7 +360,11 @@ export function CartDrawer({ onClose, onRequireAuth, onOrderPlaced }) {
                   <option value="UPI">UPI / Online Payment</option>
                 </select>
                 <button type="submit" className="btn btn-primary btn-full" disabled={submitting}>
-                  {submitting ? "Placing Order..." : `Place Order • ${formatInr(total)}`}
+                  {submitting
+                    ? "Placing Order..."
+                    : user
+                    ? `Place Order • ${formatInr(total)}`
+                    : `Sign In / Register to Order • ${formatInr(total)}`}
                 </button>
               </form>
             </>

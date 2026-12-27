@@ -225,18 +225,27 @@ jobs:
           PARTNER_NAME="The-Spiritual-Shop-PanditJi-Partner-debug-build-${GITHUB_RUN_NUMBER}.apk"
           CUSTOMER_PATH="${TEMP_DIR}/${CUSTOMER_NAME}"
           PARTNER_PATH="${TEMP_DIR}/${PARTNER_NAME}"
+          RULES_PATH="${TEMP_DIR}/firestore.rules"
+          INDEXES_PATH="${TEMP_DIR}/firestore.indexes.json"
+          GUIDE_PATH="${TEMP_DIR}/SETUP_GUIDE_HINDI.md"
 
           cp -- "app/build/outputs/apk/debug/app-debug.apk" "${CUSTOMER_PATH}"
           cp -- "panditji/build/outputs/apk/debug/panditji-debug.apk" "${PARTNER_PATH}"
+          cp -- "firestore.rules" "${RULES_PATH}"
+          cp -- "firestore.indexes.json" "${INDEXES_PATH}"
+          cp -- "SETUP_GUIDE_HINDI.md" "${GUIDE_PATH}"
 
           {
             echo "customer_path=${CUSTOMER_PATH}"
             echo "customer_name=${CUSTOMER_NAME}"
             echo "partner_path=${PARTNER_PATH}"
             echo "partner_name=${PARTNER_NAME}"
+            echo "rules_path=${RULES_PATH}"
+            echo "indexes_path=${INDEXES_PATH}"
+            echo "guide_path=${GUIDE_PATH}"
           } >> "${GITHUB_OUTPUT}"
 
-      - name: Publish both APKs to GitHub Releases
+      - name: Publish complete pack to GitHub Releases
         id: publish_release
         continue-on-error: true
         shell: bash
@@ -248,31 +257,42 @@ jobs:
           PARTNER_PATH: ${{ steps.prepare_assets.outputs.partner_path }}
           PARTNER_NAME: ${{ steps.prepare_assets.outputs.partner_name }}
           PARTNER_SIZE: ${{ steps.verify_apks.outputs.partner_size }}
+          RULES_PATH: ${{ steps.prepare_assets.outputs.rules_path }}
+          INDEXES_PATH: ${{ steps.prepare_assets.outputs.indexes_path }}
+          GUIDE_PATH: ${{ steps.prepare_assets.outputs.guide_path }}
         run: |
           set -euo pipefail
           RELEASE_TAG="dual-apk-build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-          RELEASE_TITLE="The Spiritual Shop + Pandit Ji Partner APKs #${GITHUB_RUN_NUMBER}"
+          RELEASE_TITLE="The Spiritual Shop Full Pack (Customer + Pandit Ji Partner) #${GITHUB_RUN_NUMBER}"
           echo "release_tag=${RELEASE_TAG}" >> "${GITHUB_OUTPUT}"
 
           NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
           cat > "${NOTES_FILE}" <<EOF
-          Two side-by-side Android APKs linked live to the same Firebase backend (\`the-spiritual-shop-6a89e\`):
+          Complete downloadable pack linked live to Firebase (\`the-spiritual-shop-6a89e\`):
 
-          1. **Customer App:** \`${CUSTOMER_NAME}\` (${CUSTOMER_SIZE}) — package \`com.thespiritualshop.app\`
-          2. **Pandit Ji Partner App:** \`${PARTNER_NAME}\` (${PARTNER_SIZE}) — package \`com.thespiritualshop.panditji\`
+          1. **Customer App APK:** \`${CUSTOMER_NAME}\` (${CUSTOMER_SIZE}) — package \`com.thespiritualshop.app\`
+          2. **Pandit Ji Partner App APK:** \`${PARTNER_NAME}\` (${PARTNER_SIZE}) — package \`com.thespiritualshop.panditji\`
+          3. **Firestore Security Rules:** \`firestore.rules\`
+          4. **Firestore Indexes:** \`firestore.indexes.json\`
+          5. **Setup Guide (Hindi):** \`SETUP_GUIDE_HINDI.md\`
 
-          Download both \`.apk\` files directly from the **Assets** section below. Both can be installed together on the same phone!
+          Download all assets directly from the **Assets** section below. Both APKs can be installed side-by-side on the same Android phone!
           Signed with debug keystore (v1 + v2 + v3) for testing.
           EOF
 
-          gh release create "${RELEASE_TAG}" "${CUSTOMER_PATH}" "${PARTNER_PATH}" \
+          gh release create "${RELEASE_TAG}" \
+            "${CUSTOMER_PATH}" \
+            "${PARTNER_PATH}" \
+            "${RULES_PATH}" \
+            "${INDEXES_PATH}" \
+            "${GUIDE_PATH}" \
             --repo "${GITHUB_REPOSITORY}" \
             --target "${GITHUB_SHA}" \
             --title "${RELEASE_TITLE}" \
             --notes-file "${NOTES_FILE}" \
             --latest
 
-      - name: Report APK download links
+      - name: Report full pack download links
         if: always()
         shell: bash
         env:
@@ -288,18 +308,26 @@ jobs:
             RELEASE_URL="$(echo "${RELEASE_JSON}" | jq -r '.url // empty')"
             CUSTOMER_URL="$(echo "${RELEASE_JSON}" | jq -r --arg n "${CUSTOMER_NAME}" '(.assets[] | select(.name == $n) | .url) // empty')"
             PARTNER_URL="$(echo "${RELEASE_JSON}" | jq -r --arg n "${PARTNER_NAME}" '(.assets[] | select(.name == $n) | .url) // empty')"
+            RULES_URL="$(echo "${RELEASE_JSON}" | jq -r '(.assets[] | select(.name == "firestore.rules") | .url) // empty')"
+            INDEXES_URL="$(echo "${RELEASE_JSON}" | jq -r '(.assets[] | select(.name == "firestore.indexes.json") | .url) // empty')"
+            GUIDE_URL="$(echo "${RELEASE_JSON}" | jq -r '(.assets[] | select(.name == "SETUP_GUIDE_HINDI.md") | .url) // empty')"
             {
-              echo "## Both Android APKs Published"
+              echo "## Full Pack Published (Both APKs + Firebase Setup)"
               echo ""
               echo "- **Release Page:** ${RELEASE_URL}"
               echo "- **Customer App APK:** ${CUSTOMER_URL}"
               echo "- **Pandit Ji Partner App APK:** ${PARTNER_URL}"
+              echo "- **Firestore Rules:** ${RULES_URL}"
+              echo "- **Firestore Indexes:** ${INDEXES_URL}"
+              echo "- **Setup Guide (Hindi):** ${GUIDE_URL}"
               echo ""
               echo "Install both APKs side-by-side on your Android phone."
             } >> "${GITHUB_STEP_SUMMARY}"
             echo "Release Page: ${RELEASE_URL}"
             echo "Customer APK: ${CUSTOMER_URL}"
             echo "Pandit Ji Partner APK: ${PARTNER_URL}"
+            echo "Firestore Rules: ${RULES_URL}"
+            echo "Setup Guide: ${GUIDE_URL}"
           else
             echo "::warning::Release publish did not complete; check Actions Artifacts for both APKs."
           fi
